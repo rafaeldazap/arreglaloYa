@@ -10,6 +10,7 @@ import { Zona } from '../../entities/Zona';
 import { LoginDto, RegistroClienteDto, RegistroTrabajadorDto } from './dto/auth.dto';
 import { RolUsuario, EstadoCuenta } from '../../common/enums';
 import { sanitizeTrabajador } from '../../common/serializers/entity-sanitizer';
+import { ActualizarPerfilDto, CambiarPasswordDto } from './dto/perfil.dto';
 
 @Injectable()
 export class AuthService {
@@ -220,5 +221,35 @@ export class AuthService {
     }
 
     return base;
+  }
+
+  // ---------- Mi cuenta ----------
+
+  async actualizarPerfil(usuario: Usuario, dto: ActualizarPerfilDto) {
+    if (dto.nombreCompleto === undefined && dto.telefono === undefined) {
+      throw new BadRequestException('No enviaste ningún dato para actualizar');
+    }
+    if (dto.nombreCompleto !== undefined) usuario.nombreCompleto = dto.nombreCompleto.trim();
+    if (dto.telefono !== undefined) usuario.telefono = dto.telefono.trim();
+    await this.usuarioRepo.save(usuario);
+    return this.obtenerPerfilActual(usuario);
+  }
+
+  async cambiarPassword(usuario: Usuario, dto: CambiarPasswordDto) {
+    // La columna password_hash no se lee por defecto (select: false): se pide explícitamente
+    const conHash = await this.usuarioRepo
+      .createQueryBuilder('u')
+      .addSelect('u.passwordHash')
+      .where('u.idUsuario = :id', { id: usuario.idUsuario })
+      .getOne();
+    if (!conHash || !(await bcrypt.compare(dto.passwordActual, conHash.passwordHash))) {
+      throw new BadRequestException('La contraseña actual es incorrecta');
+    }
+    if (dto.passwordActual === dto.passwordNueva) {
+      throw new BadRequestException('La nueva contraseña debe ser distinta de la actual');
+    }
+    conHash.passwordHash = await bcrypt.hash(dto.passwordNueva, 10);
+    await this.usuarioRepo.save(conHash);
+    return { mensaje: 'Contraseña actualizada correctamente' };
   }
 }

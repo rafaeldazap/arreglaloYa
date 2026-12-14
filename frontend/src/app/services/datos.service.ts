@@ -509,6 +509,20 @@ export class DatosService {
     return this.accion(() => this.patch('/trabajadores/mi-perfil/documentos', docs), false);
   }
 
+  // TRABAJADOR: cambia sus especialidades y zonas
+  async actualizarServicios(especialidades: string[], zonas: string[]): Promise<string | null> {
+    if (!especialidades.length || !zonas.length) return 'Elige al menos una especialidad y una zona.';
+    if (this.esDemo) return 'En la demo no se guardan cambios de perfil.';
+    return this.accion(
+      () =>
+        this.patch('/trabajadores/mi-perfil/servicios', {
+          categoriasIds: this.idsCategorias(especialidades),
+          zonasIds: this.idsZonas(zonas),
+        }),
+      false,
+    );
+  }
+
   // Solo en la demo: en la versión conectada el backend ya creó al trabajador en revisión
   agregarTrabajadorEnRevision(d: { nombre: string; correo: string; ci: string; especialidades: string[]; zonas: string[] }) {
     if (!this.esDemo) return;

@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
@@ -6,6 +6,7 @@ import { LoginDto, RegistroClienteDto, RegistroTrabajadorDto } from './dto/auth.
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Usuario } from '../../entities/Usuario';
+import { ActualizarPerfilDto, CambiarPasswordDto } from './dto/perfil.dto';
 
 @ApiTags('Autenticación')
 @Controller('auth')
@@ -42,5 +43,22 @@ export class AuthController {
   @ApiOperation({ summary: 'Obtener perfil y estado de cuenta del usuario autenticado' })
   me(@CurrentUser() usuario: Usuario) {
     return this.authService.obtenerPerfilActual(usuario);
+  }
+
+  @Patch('me')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Actualizar nombre y teléfono del usuario autenticado' })
+  actualizarPerfil(@CurrentUser() usuario: Usuario, @Body() dto: ActualizarPerfilDto) {
+    return this.authService.actualizarPerfil(usuario, dto);
+  }
+
+  @Patch('me/password')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiOperation({ summary: 'Cambiar la contraseña (pide la contraseña actual)' })
+  cambiarPassword(@CurrentUser() usuario: Usuario, @Body() dto: CambiarPasswordDto) {
+    return this.authService.cambiarPassword(usuario, dto);
   }
 }

@@ -23,6 +23,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RolUsuario } from '../../common/enums';
 import { Usuario } from '../../entities/Usuario';
 import { ActualizarDocumentosDto } from './dto/actualizar-documentos.dto';
+import { ActualizarServiciosDto } from './dto/actualizar-servicios.dto';
 
 @ApiTags('Trabajadores')
 @Controller('trabajadores')
@@ -101,6 +102,15 @@ export class TrabajadoresController {
   @ApiOperation({ summary: 'Volver a subir documentos mientras la cuenta está en revisión' })
   actualizarDocumentos(@CurrentUser() usuario: Usuario, @Body() dto: ActualizarDocumentosDto) {
     return this.trabajadoresService.actualizarDocumentos(usuario, dto);
+  }
+
+  @Patch('mi-perfil/servicios')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.TRABAJADOR)
+  @ApiOperation({ summary: 'Cambiar mis especialidades y zonas de atención' })
+  actualizarServicios(@CurrentUser() usuario: Usuario, @Body() dto: ActualizarServiciosDto) {
+    return this.trabajadoresService.actualizarServicios(usuario, dto);
   }
 
   @Patch('mi-perfil/agenda-qr')

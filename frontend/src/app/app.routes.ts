@@ -8,6 +8,7 @@ import { NuevaSolicitud } from './pages/nueva-solicitud/nueva-solicitud';
 import { MisPedidos } from './pages/mis-pedidos/mis-pedidos';
 import { PanelTrabajador } from './pages/panel-trabajador/panel-trabajador';
 import { rolGuard } from './services/rol.guard';
+import { MiCuenta } from './pages/mi-cuenta/mi-cuenta';
 
 export const routes: Routes = [
   { path: '', component: Inicio },
@@ -24,5 +25,6 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/admin/admin').then((m) => m.Admin),
     canActivate: [rolGuard('ADMIN')],
   },
+  { path: 'mi-cuenta', component: MiCuenta, canActivate: [rolGuard('CLIENTE', 'TRABAJADOR', 'ADMIN')] },
   { path: '**', redirectTo: '' },
 ];
