@@ -91,7 +91,13 @@ export class PanelService {
               correo: p.usuario.correo,
               telefono: p.usuario.telefono,
               ciNumero: p.ciNumero,
-              documentos: [p.urlCi, p.urlAntecedentes, p.urlExperiencia].filter(Boolean),
+              // Solo se indica qué documentos presentó; los archivos se piden aparte (GET /trabajadores/:id/documentos)
+              documentos: {
+                ci: !!p.urlCi,
+                antecedentes: !!p.urlAntecedentes,
+                experiencia: !!p.urlExperiencia,
+              },
+              observacion: p.observacionVerificacion ?? null,
             }
           : {}),
       };

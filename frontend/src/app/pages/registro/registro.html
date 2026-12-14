@@ -41,9 +41,15 @@
             }
           </div>
 
-          <label for="docs">Documentos (CI, antecedentes, experiencia)</label>
-          <input id="docs" type="file" multiple accept="image/*,.pdf" />
-          <p class="ayuda">Solo el administrador puede ver tus documentos.</p>
+          <label for="doc-ci">Foto de tu carnet de identidad *</label>
+          <input id="doc-ci" type="file" accept="image/*,.pdf" (change)="elegirDocumento('ci', $event)" />
+
+          <label for="doc-antecedentes">Certificado de antecedentes *</label>
+          <input id="doc-antecedentes" type="file" accept="image/*,.pdf" (change)="elegirDocumento('antecedentes', $event)" />
+
+          <label for="doc-experiencia">Respaldo de experiencia (opcional)</label>
+          <input id="doc-experiencia" type="file" accept="image/*,.pdf" (change)="elegirDocumento('experiencia', $event)" />
+          <p class="ayuda">Imagen o PDF de hasta 2 MB. Solo el administrador puede ver tus documentos.</p>
         }
 
         @if (error()) {

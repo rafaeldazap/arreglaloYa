@@ -1,8 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Pedido, Suspension } from '../../models';
 import { AuthService } from '../../services/auth.service';
 import { DatosService } from '../../services/datos.service';
+import { leerDocumento } from '../../archivos';
 import { estrellas, fechaHora, fechaHoraLocal, fechaLocal, nombresEstado } from '../../formato';
 
 type Pestana = 'disponibles' | 'trabajos' | 'agenda' | 'perfil';
@@ -27,6 +28,61 @@ export class PanelTrabajador {
   enRevision = computed(() => this.auth.usuario()?.estadoCuenta === 'REVISION' || this.trabajador()?.estado === 'REVISION');
   estaSuspendido = computed(() => this.auth.usuario()?.estadoCuenta === 'SUSPENDIDO' || this.trabajador()?.estado === 'SUSPENDIDO');
   suspendidoHasta = computed(() => this.trabajador()?.suspendidoHasta);
+
+  // ---------- Verificación de documentos (mientras la cuenta está en revisión) ----------
+  verificacion = signal<Awaited<ReturnType<DatosService['miVerificacion']>>>(null);
+  nuevosDocumentos: { urlCi?: string; urlAntecedentes?: string; urlExperiencia?: string } = {};
+  mensajeDocumentos = signal('');
+  errorDocumentos = signal('');
+  enviandoDocumentos = signal(false);
+
+  constructor() {
+    // Al entrar en revisión se consulta si el administrador dejó alguna observación
+    effect(() => {
+      if (this.enRevision()) this.cargarVerificacion();
+    });
+  }
+
+  async cargarVerificacion() {
+    try {
+      this.verificacion.set(await this.datos.miVerificacion());
+    } catch {
+      this.verificacion.set(null);
+    }
+  }
+
+  async elegirDocumento(campo: 'urlCi' | 'urlAntecedentes' | 'urlExperiencia', evento: Event) {
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    delete this.nuevosDocumentos[campo];
+    if (!archivo) return;
+    try {
+      this.nuevosDocumentos[campo] = await leerDocumento(archivo);
+      this.errorDocumentos.set('');
+    } catch (e) {
+      input.value = '';
+      this.errorDocumentos.set((e as Error).message);
+    }
+  }
+
+  async enviarDocumentos() {
+    this.mensajeDocumentos.set('');
+    if (!Object.keys(this.nuevosDocumentos).length) {
+      this.errorDocumentos.set('Elige al menos un documento para enviar.');
+      return;
+    }
+    this.enviandoDocumentos.set(true);
+    const error = await this.datos.actualizarDocumentos(this.nuevosDocumentos);
+    this.enviandoDocumentos.set(false);
+    if (error) {
+      this.errorDocumentos.set(error);
+      return;
+    }
+    this.nuevosDocumentos = {};
+    this.errorDocumentos.set('');
+    this.mensajeDocumentos.set('Documentos enviados. El administrador los revisará nuevamente.');
+    await this.cargarVerificacion();
+  }
 
   // Historial de suspensiones del propio trabajador (RF-17)
   viendoMisSuspensiones = signal(false);

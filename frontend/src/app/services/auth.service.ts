@@ -35,6 +35,10 @@ export interface DatosRegistro {
   ci?: string;
   categoriasIds?: number[];
   zonasIds?: number[];
+  // Documentos de verificación (base64)
+  urlCi?: string;
+  urlAntecedentes?: string;
+  urlExperiencia?: string;
   // Solo para la demo
   especialidades?: string[];
   zonas?: string[];
@@ -78,6 +82,9 @@ export class AuthService {
             ciNumero: datos.ci,
             categoriasIds: datos.categoriasIds,
             zonasIds: datos.zonasIds,
+            urlCi: datos.urlCi,
+            urlAntecedentes: datos.urlAntecedentes,
+            ...(datos.urlExperiencia && { urlExperiencia: datos.urlExperiencia }),
           })
         : this.http.post<RespuestaApi>(`${this.api}/registro-cliente`, base);
     return peticion.pipe(

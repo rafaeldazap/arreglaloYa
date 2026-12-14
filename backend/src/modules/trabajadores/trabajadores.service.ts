@@ -11,6 +11,7 @@ import { ConfigurarAgendaQrDto } from './dto/configurar-agenda-qr.dto';
 import { SuspenderTrabajadorDto } from './dto/suspender-trabajador.dto';
 import { LevantarSuspensionDto } from './dto/levantar-suspension.dto';
 import { sanitizeTrabajador } from '../../common/serializers/entity-sanitizer';
+import { ActualizarDocumentosDto } from './dto/actualizar-documentos.dto';
 
 function horaAMinutos(hora: string): number {
   const [h, m] = hora.split(':').map((n) => parseInt(n, 10));
@@ -127,6 +128,24 @@ export class TrabajadoresService {
       );
     }
 
+    if (dto.aprobar) {
+      // No se puede aprobar a alguien que no presentó los documentos obligatorios
+      if (!perfil.urlCi || !perfil.urlAntecedentes) {
+        throw new BadRequestException(
+          'No se puede aprobar: el trabajador no presentó el carnet de identidad y el certificado de antecedentes',
+        );
+      }
+      perfil.observacionVerificacion = null;
+    } else {
+      // Al observar, el motivo es obligatorio porque el trabajador lo verá en su panel
+      const motivo = dto.motivo?.trim();
+      if (!motivo) {
+        throw new BadRequestException('Indica el motivo de la observación para que el trabajador pueda corregirlo');
+      }
+      perfil.observacionVerificacion = motivo;
+    }
+    await this.perfilRepo.save(perfil);
+
     usuario.estadoCuenta = dto.aprobar ? EstadoCuenta.ACTIVO : EstadoCuenta.REVISION;
     await this.usuarioRepo.save(usuario);
 
@@ -139,6 +158,59 @@ export class TrabajadoresService {
         ? 'Trabajador verificado y activado exitosamente'
         : `Verificación observada/rechazada: ${dto.motivo || 'Documentación insuficiente'}`,
     };
+  }
+
+  // ---------- Documentos de verificación ----------
+
+  // ADMIN: ve los archivos de un trabajador (se piden aparte para no cargarlos en cada listado)
+  async documentos(idPerfil: number) {
+    const perfil = await this.perfilRepo.findOne({ where: { idPerfil }, relations: ['usuario'] });
+    if (!perfil) throw new NotFoundException(`Perfil de trabajador no encontrado con ID: ${idPerfil}`);
+    return {
+      idPerfil,
+      nombreCompleto: perfil.usuario.nombreCompleto,
+      ci: perfil.urlCi ?? null,
+      antecedentes: perfil.urlAntecedentes ?? null,
+      experiencia: perfil.urlExperiencia ?? null,
+    };
+  }
+
+  // TRABAJADOR: estado de su verificación (sin devolver los archivos)
+  async miVerificacion(usuario: Usuario) {
+    const perfil = await this.perfilDe(usuario);
+    return {
+      estadoCuenta: usuario.estadoCuenta,
+      observacion: perfil.observacionVerificacion ?? null,
+      documentos: {
+        ci: !!perfil.urlCi,
+        antecedentes: !!perfil.urlAntecedentes,
+        experiencia: !!perfil.urlExperiencia,
+      },
+    };
+  }
+
+  // TRABAJADOR: vuelve a subir documentos mientras su cuenta está en revisión
+  async actualizarDocumentos(usuario: Usuario, dto: ActualizarDocumentosDto) {
+    if (usuario.estadoCuenta !== EstadoCuenta.REVISION) {
+      throw new BadRequestException('Solo puedes cambiar tus documentos mientras tu cuenta está en revisión');
+    }
+    if (!dto.urlCi && !dto.urlAntecedentes && !dto.urlExperiencia) {
+      throw new BadRequestException('Sube al menos un documento');
+    }
+    const perfil = await this.perfilDe(usuario);
+    if (dto.urlCi) perfil.urlCi = dto.urlCi;
+    if (dto.urlAntecedentes) perfil.urlAntecedentes = dto.urlAntecedentes;
+    if (dto.urlExperiencia) perfil.urlExperiencia = dto.urlExperiencia;
+    // La observación anterior queda atendida; el administrador revisa de nuevo
+    perfil.observacionVerificacion = null;
+    await this.perfilRepo.save(perfil);
+    return { mensaje: 'Documentos actualizados. El administrador los revisará nuevamente.' };
+  }
+
+  private async perfilDe(usuario: Usuario) {
+    const perfil = await this.perfilRepo.findOne({ where: { usuario: { idUsuario: usuario.idUsuario } } });
+    if (!perfil) throw new NotFoundException('No tienes un perfil de trabajador');
+    return perfil;
   }
 
   // CU-07: Configurar margen de error, QR y horarios (Solo TRABAJADOR)

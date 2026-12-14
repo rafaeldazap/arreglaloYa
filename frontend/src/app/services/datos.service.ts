@@ -18,6 +18,7 @@ import {
 import { AuthService } from './auth.service';
 import { categoriasDemo, pedidosDemo, trabajadoresDemo, zonasDemo } from './datos-demo';
 import { nombresMotivoCancelacion } from '../formato';
+import { abrirDocumento } from '../archivos';
 
 // Todas las pantallas leen y cambian los datos SOLO a través de este servicio.
 // - Versión conectada (npm start): cada acción llama a la API REST del backend NestJS
@@ -476,6 +477,38 @@ export class DatosService {
     return null;
   }
 
+  // ADMIN: abre un documento del trabajador en una pestaña nueva (se pide al backend solo cuando se necesita)
+  async verDocumento(idPerfil: number, nombre: string): Promise<string | null> {
+    if (this.esDemo) return 'En la demo no hay archivos reales.';
+    const campo = ({ CI: 'ci', Antecedentes: 'antecedentes', Experiencia: 'experiencia' } as const)[nombre as 'CI'];
+    try {
+      const docs = await this.get<Record<string, string | null>>(`/trabajadores/${idPerfil}/documentos`);
+      if (!docs[campo]) return 'El trabajador no presentó ese documento.';
+      await abrirDocumento(docs[campo]!);
+      return null;
+    } catch (e) {
+      const m = this.auth.mensajeError(e as HttpErrorResponse);
+      this.errorApi.set(m);
+      return m;
+    }
+  }
+
+  // TRABAJADOR: estado de su verificación (observación del admin y documentos presentados)
+  async miVerificacion() {
+    if (this.esDemo) return null;
+    return this.get<{
+      estadoCuenta: string;
+      observacion: string | null;
+      documentos: { ci: boolean; antecedentes: boolean; experiencia: boolean };
+    }>('/trabajadores/mi-perfil/verificacion');
+  }
+
+  // TRABAJADOR: vuelve a subir documentos mientras está en revisión
+  async actualizarDocumentos(docs: { urlCi?: string; urlAntecedentes?: string; urlExperiencia?: string }) {
+    if (this.esDemo) return null;
+    return this.accion(() => this.patch('/trabajadores/mi-perfil/documentos', docs), false);
+  }
+
   // Solo en la demo: en la versión conectada el backend ya creó al trabajador en revisión
   agregarTrabajadorEnRevision(d: { nombre: string; correo: string; ci: string; especialidades: string[]; zonas: string[] }) {
     if (!this.esDemo) return;
@@ -694,7 +727,8 @@ interface TrabajadorApi {
   opiniones: { cliente: string; puntaje: number; comentario: string; fecha: string }[];
   correo?: string;
   ciNumero?: string;
-  documentos?: string[];
+  documentos?: { ci: boolean; antecedentes: boolean; experiencia: boolean };
+  observacion?: string | null;
 }
 
 interface PedidoApi {
@@ -753,8 +787,12 @@ function aTrabajador(t: TrabajadorApi, motivoRechazo?: string): Trabajador {
     zonas: t.zonas,
     experiencia: '',
     estado: t.estadoCuenta,
-    documentos: t.documentos ?? [],
-    motivoRechazo,
+    documentos: t.documentos
+      ? [t.documentos.ci && 'CI', t.documentos.antecedentes && 'Antecedentes', t.documentos.experiencia && 'Experiencia'].filter(
+          (d): d is string => !!d,
+        )
+      : [],
+    motivoRechazo: t.observacion ?? motivoRechazo,
     promedio: t.promedio,
     trabajosRealizados: t.trabajosRealizados,
     opiniones: t.opiniones.map((o) => ({ ...o, fecha: String(o.fecha).slice(0, 10) })),
