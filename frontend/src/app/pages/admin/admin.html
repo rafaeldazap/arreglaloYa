@@ -24,7 +24,20 @@
               <p class="ayuda">CI {{ t.ci }} · {{ t.correo }}</p>
               <p>{{ t.experiencia }}</p>
               <p>@for (e of t.especialidades; track e) { <span class="etiqueta">{{ e }}</span> } · {{ t.zonas.join(', ') }}</p>
-              <p class="docs">Documentos: @for (d of t.documentos; track d) { <span class="doc">📄 {{ d }}</span> }</p>
+              <p class="docs">
+                Documentos:
+                @for (d of t.documentos; track d) {
+                  <button class="doc" (click)="datos.verDocumento(t.id, d)" title="Abrir en una pestaña nueva">📄 {{ d }}</button>
+                } @empty {
+                  <span class="falta">No presentó documentos</span>
+                }
+                @if (t.documentos.length && (!t.documentos.includes('CI') || !t.documentos.includes('Antecedentes'))) {
+                  <span class="falta">Falta un documento obligatorio</span>
+                }
+              </p>
+              @if (t.motivoRechazo) {
+                <p class="observado">Observado: {{ t.motivoRechazo }}</p>
+              }
             </div>
             <span class="estado REVISION">En revisión</span>
           </div>

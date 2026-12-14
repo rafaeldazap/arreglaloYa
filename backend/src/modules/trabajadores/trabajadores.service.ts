@@ -1,16 +1,19 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { PerfilTrabajador } from '../../entities/PerfilTrabajador';
 import { Usuario } from '../../entities/Usuario';
 import { HorarioAtencion } from '../../entities/HorarioAtencion';
 import { SuspensionTrabajador } from '../../entities/SuspensionTrabajador';
-import { EstadoCuenta, RolUsuario } from '../../common/enums';
+import { EstadoCuenta, EstadoSolicitud, RolUsuario } from '../../common/enums';
 import { VerificarTrabajadorDto } from './dto/verificar-trabajador.dto';
 import { ConfigurarAgendaQrDto } from './dto/configurar-agenda-qr.dto';
 import { SuspenderTrabajadorDto } from './dto/suspender-trabajador.dto';
 import { LevantarSuspensionDto } from './dto/levantar-suspension.dto';
 import { sanitizeTrabajador } from '../../common/serializers/entity-sanitizer';
+import { ActualizarDocumentosDto } from './dto/actualizar-documentos.dto';
+import { ActualizarServiciosDto } from './dto/actualizar-servicios.dto';
+import { Categoria, SolicitudServicio, Zona } from '../../entities';
 
 function horaAMinutos(hora: string): number {
   const [h, m] = hora.split(':').map((n) => parseInt(n, 10));
@@ -26,6 +29,12 @@ export class TrabajadoresService {
     private readonly usuarioRepo: Repository<Usuario>,
     @InjectRepository(SuspensionTrabajador)
     private readonly suspensionRepo: Repository<SuspensionTrabajador>,
+    @InjectRepository(Categoria)
+    private readonly categoriaRepo: Repository<Categoria>,
+    @InjectRepository(Zona)
+    private readonly zonaRepo: Repository<Zona>,
+    @InjectRepository(SolicitudServicio)
+    private readonly solicitudRepo: Repository<SolicitudServicio>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -127,6 +136,24 @@ export class TrabajadoresService {
       );
     }
 
+    if (dto.aprobar) {
+      // No se puede aprobar a alguien que no presentó los documentos obligatorios
+      if (!perfil.urlCi || !perfil.urlAntecedentes) {
+        throw new BadRequestException(
+          'No se puede aprobar: el trabajador no presentó el carnet de identidad y el certificado de antecedentes',
+        );
+      }
+      perfil.observacionVerificacion = null;
+    } else {
+      // Al observar, el motivo es obligatorio porque el trabajador lo verá en su panel
+      const motivo = dto.motivo?.trim();
+      if (!motivo) {
+        throw new BadRequestException('Indica el motivo de la observación para que el trabajador pueda corregirlo');
+      }
+      perfil.observacionVerificacion = motivo;
+    }
+    await this.perfilRepo.save(perfil);
+
     usuario.estadoCuenta = dto.aprobar ? EstadoCuenta.ACTIVO : EstadoCuenta.REVISION;
     await this.usuarioRepo.save(usuario);
 
@@ -139,6 +166,103 @@ export class TrabajadoresService {
         ? 'Trabajador verificado y activado exitosamente'
         : `Verificación observada/rechazada: ${dto.motivo || 'Documentación insuficiente'}`,
     };
+  }
+
+  // ---------- Documentos de verificación ----------
+
+  // ADMIN: ve los archivos de un trabajador (se piden aparte para no cargarlos en cada listado)
+  async documentos(idPerfil: number) {
+    const perfil = await this.perfilRepo.findOne({ where: { idPerfil }, relations: ['usuario'] });
+    if (!perfil) throw new NotFoundException(`Perfil de trabajador no encontrado con ID: ${idPerfil}`);
+    return {
+      idPerfil,
+      nombreCompleto: perfil.usuario.nombreCompleto,
+      ci: perfil.urlCi ?? null,
+      antecedentes: perfil.urlAntecedentes ?? null,
+      experiencia: perfil.urlExperiencia ?? null,
+    };
+  }
+
+  // TRABAJADOR: estado de su verificación (sin devolver los archivos)
+  async miVerificacion(usuario: Usuario) {
+    const perfil = await this.perfilDe(usuario);
+    return {
+      estadoCuenta: usuario.estadoCuenta,
+      observacion: perfil.observacionVerificacion ?? null,
+      documentos: {
+        ci: !!perfil.urlCi,
+        antecedentes: !!perfil.urlAntecedentes,
+        experiencia: !!perfil.urlExperiencia,
+      },
+    };
+  }
+
+  // TRABAJADOR: vuelve a subir documentos mientras su cuenta está en revisión
+  async actualizarDocumentos(usuario: Usuario, dto: ActualizarDocumentosDto) {
+    if (usuario.estadoCuenta !== EstadoCuenta.REVISION) {
+      throw new BadRequestException('Solo puedes cambiar tus documentos mientras tu cuenta está en revisión');
+    }
+    if (!dto.urlCi && !dto.urlAntecedentes && !dto.urlExperiencia) {
+      throw new BadRequestException('Sube al menos un documento');
+    }
+    const perfil = await this.perfilDe(usuario);
+    if (dto.urlCi) perfil.urlCi = dto.urlCi;
+    if (dto.urlAntecedentes) perfil.urlAntecedentes = dto.urlAntecedentes;
+    if (dto.urlExperiencia) perfil.urlExperiencia = dto.urlExperiencia;
+    // La observación anterior queda atendida; el administrador revisa de nuevo
+    perfil.observacionVerificacion = null;
+    await this.perfilRepo.save(perfil);
+    return { mensaje: 'Documentos actualizados. El administrador los revisará nuevamente.' };
+  }
+
+  // TRABAJADOR: cambia sus especialidades y zonas
+  async actualizarServicios(usuario: Usuario, dto: ActualizarServiciosDto) {
+    const categoriasIds = [...new Set(dto.categoriasIds)];
+    const zonasIds = [...new Set(dto.zonasIds)];
+    const categorias = await this.categoriaRepo.findBy({ idCategoria: In(categoriasIds), activa: true });
+    const zonas = await this.zonaRepo.findBy({ idZona: In(zonasIds), activa: true });
+    if (categorias.length !== categoriasIds.length) {
+      throw new BadRequestException('Alguna especialidad no existe o está desactivada');
+    }
+    if (zonas.length !== zonasIds.length) throw new BadRequestException('Alguna zona no existe o está desactivada');
+
+    const perfil = await this.perfilRepo.findOne({
+      where: { usuario: { idUsuario: usuario.idUsuario } },
+      relations: ['categorias', 'zonas'],
+    });
+    if (!perfil) throw new NotFoundException('No tienes un perfil de trabajador');
+
+    // Regla: no puede dejar una especialidad o zona en la que tiene trabajos aprobados o en proceso
+    const enCurso = await this.solicitudRepo.find({
+      where: {
+        trabajador: { idPerfil: perfil.idPerfil },
+        estado: In([EstadoSolicitud.APROBADO, EstadoSolicitud.EN_PROCESO]),
+      },
+      relations: ['categoria', 'zona'],
+    });
+    const conflicto = enCurso.find(
+      (s) => !categoriasIds.includes(s.categoria.idCategoria) || !zonasIds.includes(s.zona.idZona),
+    );
+    if (conflicto) {
+      throw new BadRequestException(
+        `No puedes quitar ${conflicto.categoria.nombre} / ${conflicto.zona.nombre}: tienes un trabajo en curso ahí (solicitud #${conflicto.idSolicitud})`,
+      );
+    }
+
+    perfil.categorias = categorias;
+    perfil.zonas = zonas;
+    await this.perfilRepo.save(perfil);
+    return {
+      mensaje: 'Especialidades y zonas actualizadas',
+      categorias: categorias.map((c) => c.nombre),
+      zonas: zonas.map((z) => z.nombre),
+    };
+  }
+
+  private async perfilDe(usuario: Usuario) {
+    const perfil = await this.perfilRepo.findOne({ where: { usuario: { idUsuario: usuario.idUsuario } } });
+    if (!perfil) throw new NotFoundException('No tienes un perfil de trabajador');
+    return perfil;
   }
 
   // CU-07: Configurar margen de error, QR y horarios (Solo TRABAJADOR)

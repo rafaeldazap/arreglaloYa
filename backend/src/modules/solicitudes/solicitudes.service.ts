@@ -30,6 +30,7 @@ import {
   sanitizeHistorial,
   sanitizeSolicitud,
 } from '../../common/serializers/entity-sanitizer';
+import { esDiaPasado } from '../../common/utils/fechas';
 
 // Resultado de evaluar si una solicitud se puede cancelar y qué pasaría con el anticipo (RN-12)
 export interface ConsecuenciasCancelacion {
@@ -110,6 +111,11 @@ export class SolicitudesService {
       if (trabajador.usuario.estadoCuenta !== EstadoCuenta.ACTIVO) {
         throw new BadRequestException('El trabajador seleccionado no se encuentra activo');
       }
+    }
+
+    // La fecha deseada por el cliente no puede ser un día que ya pasó
+    if (dto.fechaInicioAgendada && esDiaPasado(new Date(dto.fechaInicioAgendada))) {
+      throw new BadRequestException('La fecha del servicio no puede ser anterior a hoy');
     }
 
     const expiracion = new Date();

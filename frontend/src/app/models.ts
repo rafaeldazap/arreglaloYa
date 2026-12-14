@@ -58,7 +58,7 @@ export interface Trabajador {
   experiencia: string;
   estado: EstadoCuenta;
   suspendidoHasta?: string;
-  documentos: string[];
+  documentos: string[]; // nombres de los documentos presentados (CI, Antecedentes, Experiencia)
   motivoRechazo?: string;
   promedio: number;
   trabajosRealizados: number;

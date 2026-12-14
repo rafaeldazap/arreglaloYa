@@ -5,6 +5,34 @@
     <div class="tarjeta aviso-revision">
       <h3>Tu cuenta está en revisión</h3>
       <p>Nuestro equipo está revisando tus documentos. Cuando el administrador apruebe tu cuenta, vas a poder ver pedidos de tu zona y enviar cotizaciones.</p>
+      @if (verificacion(); as v) {
+        <p class="ayuda">
+          Documentos presentados:
+          {{ v.documentos.ci ? '✓ CI' : '✗ CI' }} ·
+          {{ v.documentos.antecedentes ? '✓ Antecedentes' : '✗ Antecedentes' }} ·
+          {{ v.documentos.experiencia ? '✓ Experiencia' : '— Experiencia (opcional)' }}
+        </p>
+        @if (v.observacion) {
+          <div class="observacion">
+            <b>El administrador observó tu solicitud:</b> {{ v.observacion }}
+            <p>Corrige lo indicado y vuelve a subir los documentos:</p>
+            <div class="subir-docs">
+              <label>Carnet de identidad <input type="file" accept="image/*,.pdf" (change)="elegirDocumento('urlCi', $event)" /></label>
+              <label>Antecedentes <input type="file" accept="image/*,.pdf" (change)="elegirDocumento('urlAntecedentes', $event)" /></label>
+              <label>Experiencia <input type="file" accept="image/*,.pdf" (change)="elegirDocumento('urlExperiencia', $event)" /></label>
+            </div>
+            @if (errorDocumentos()) {
+              <p class="error">{{ errorDocumentos() }}</p>
+            }
+            <button class="btn" (click)="enviarDocumentos()" [disabled]="enviandoDocumentos()">
+              {{ enviandoDocumentos() ? 'Enviando...' : 'Enviar documentos' }}
+            </button>
+          </div>
+        }
+        @if (mensajeDocumentos()) {
+          <p class="ok">{{ mensajeDocumentos() }}</p>
+        }
+      }
     </div>
   } @else if (estaSuspendido()) {
     <div class="tarjeta aviso-suspension">
@@ -65,7 +93,7 @@
                   </div>
                   <label class="check"><input type="checkbox" [(ngModel)]="incluyeMateriales" /> El monto incluye materiales</label>
                   <label for="inicio-{{ p.id }}">¿Cuándo puedes ir?</label>
-                  <input id="inicio-{{ p.id }}" type="datetime-local" [(ngModel)]="fechaInicio" />
+                  <input id="inicio-{{ p.id }}" type="datetime-local" [(ngModel)]="fechaInicio" [min]="ahora()" />
                   @if (error()) { <p class="error">{{ error() }}</p> }
                   <div class="acciones">
                     <button class="btn" (click)="enviarCotizacion(p)">Enviar cotización</button>

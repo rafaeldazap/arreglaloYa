@@ -22,6 +22,8 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RolUsuario } from '../../common/enums';
 import { Usuario } from '../../entities/Usuario';
+import { ActualizarDocumentosDto } from './dto/actualizar-documentos.dto';
+import { ActualizarServiciosDto } from './dto/actualizar-servicios.dto';
 
 @ApiTags('Trabajadores')
 @Controller('trabajadores')
@@ -73,6 +75,42 @@ export class TrabajadoresController {
     @Body() dto: VerificarTrabajadorDto,
   ) {
     return this.trabajadoresService.verificarTrabajador(id, dto);
+  }
+
+  @Get(':id/documentos')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
+  @ApiOperation({ summary: 'Ver los documentos (CI, antecedentes, experiencia) de un trabajador (solo ADMIN)' })
+  documentos(@Param('id', ParseIntPipe) id: number) {
+    return this.trabajadoresService.documentos(id);
+  }
+
+  @Get('mi-perfil/verificacion')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.TRABAJADOR)
+  @ApiOperation({ summary: 'Estado de verificación del trabajador: observación del admin y documentos presentados' })
+  miVerificacion(@CurrentUser() usuario: Usuario) {
+    return this.trabajadoresService.miVerificacion(usuario);
+  }
+
+  @Patch('mi-perfil/documentos')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.TRABAJADOR)
+  @ApiOperation({ summary: 'Volver a subir documentos mientras la cuenta está en revisión' })
+  actualizarDocumentos(@CurrentUser() usuario: Usuario, @Body() dto: ActualizarDocumentosDto) {
+    return this.trabajadoresService.actualizarDocumentos(usuario, dto);
+  }
+
+  @Patch('mi-perfil/servicios')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.TRABAJADOR)
+  @ApiOperation({ summary: 'Cambiar mis especialidades y zonas de atención' })
+  actualizarServicios(@CurrentUser() usuario: Usuario, @Body() dto: ActualizarServiciosDto) {
+    return this.trabajadoresService.actualizarServicios(usuario, dto);
   }
 
   @Patch('mi-perfil/agenda-qr')

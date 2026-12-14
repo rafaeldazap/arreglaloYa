@@ -4,6 +4,7 @@ import { In, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Categoria, PerfilTrabajador, Usuario, Zona } from '../../entities';
 import { EstadoCuenta, RolUsuario } from '../../common/enums';
+import { ANTECEDENTES_PRUEBA, CI_PRUEBA } from './documentos-prueba';
 
 // Carga los catálogos y las cuentas de prueba la primera vez que arranca el backend
 // (solo si las tablas están vacías). Contraseña de todas las cuentas: 123456
@@ -49,6 +50,8 @@ export class SemillaService implements OnApplicationBootstrap {
         this.perfilRepo.create({
           usuario: u,
           ciNumero: t.ci,
+          urlCi: CI_PRUEBA,
+          urlAntecedentes: ANTECEDENTES_PRUEBA,
           categorias: await this.categoriaRepo.findBy({ nombre: In(t.cat) }),
           zonas: await this.zonaRepo.findBy({ nombre: In(t.zonas) }),
         }),

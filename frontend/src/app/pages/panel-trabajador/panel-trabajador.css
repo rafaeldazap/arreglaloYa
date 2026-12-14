@@ -44,3 +44,9 @@
   .dos { grid-template-columns: 1fr; }
   .agenda-item { grid-template-columns: 1fr; }
 }
+
+.observacion { margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: #fff6e0; border: 1px solid #f3d48a; }
+.observacion p { margin: 8px 0; }
+.subir-docs { display: grid; gap: 8px; margin: 8px 0 12px; }
+.subir-docs label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
+.ok { color: #1e7a5a; }

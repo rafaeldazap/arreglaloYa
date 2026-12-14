@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, retry, timer } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   Catalogo,
@@ -18,6 +18,7 @@ import {
 import { AuthService } from './auth.service';
 import { categoriasDemo, pedidosDemo, trabajadoresDemo, zonasDemo } from './datos-demo';
 import { nombresMotivoCancelacion } from '../formato';
+import { abrirDocumento } from '../archivos';
 
 // Todas las pantallas leen y cambian los datos SOLO a través de este servicio.
 // - Versión conectada (npm start): cada acción llama a la API REST del backend NestJS
@@ -96,8 +97,20 @@ export class DatosService {
     }
   }
 
+  // Las consultas (GET) se reintentan hasta 2 veces si el servidor no respondió (status 0)
+  // o estaba arrancando (502/503/504). Así un corte momentáneo no muestra el aviso de error.
   private get<T>(ruta: string) {
-    return firstValueFrom(this.http.get<T>(this.api + ruta));
+    return firstValueFrom(
+      this.http.get<T>(this.api + ruta).pipe(
+        retry({
+          count: 2,
+          delay: (error: HttpErrorResponse, intento) => {
+            if ([0, 502, 503, 504].includes(error.status)) return timer(intento * 1000);
+            throw error; // otros errores (400, 401, 403, 404...) no se reintentan
+          },
+        }),
+      ),
+    );
   }
 
   // Ejecuta una o varias llamadas a la API, vuelve a cargar los datos y devuelve el error (o null)
@@ -399,6 +412,7 @@ export class DatosService {
   ): Promise<string | null> {
     if (datos.monto <= 0) return 'Indica el monto del trabajo.';
     if (!datos.fechaInicio) return 'Indica la fecha y hora en que puedes hacer el trabajo.';
+    if (new Date(datos.fechaInicio).getTime() <= Date.now()) return 'La fecha y hora propuestas deben ser futuras.';
     if (datos.duracionHoras <= 0) return 'Indica cuántas horas dura el trabajo.';
     const cruce = this.hayCruce(t.id, datos.fechaInicio, datos.duracionHoras);
     if (cruce) return `Ese horario se cruza con tu trabajo "${cruce.descripcion}". Elige otra hora.`;
@@ -461,6 +475,52 @@ export class DatosService {
     if (!this.esDemo) return this.accion(() => this.patch(`/trabajadores/${id}/verificar`, { aprobar: true }));
     this.trabajadores.update((lista) => lista.map((t) => (t.id === id ? { ...t, estado: 'ACTIVO', motivoRechazo: undefined } : t)));
     return null;
+  }
+
+  // ADMIN: abre un documento del trabajador en una pestaña nueva (se pide al backend solo cuando se necesita)
+  async verDocumento(idPerfil: number, nombre: string): Promise<string | null> {
+    if (this.esDemo) return 'En la demo no hay archivos reales.';
+    const campo = ({ CI: 'ci', Antecedentes: 'antecedentes', Experiencia: 'experiencia' } as const)[nombre as 'CI'];
+    try {
+      const docs = await this.get<Record<string, string | null>>(`/trabajadores/${idPerfil}/documentos`);
+      if (!docs[campo]) return 'El trabajador no presentó ese documento.';
+      await abrirDocumento(docs[campo]!);
+      return null;
+    } catch (e) {
+      const m = this.auth.mensajeError(e as HttpErrorResponse);
+      this.errorApi.set(m);
+      return m;
+    }
+  }
+
+  // TRABAJADOR: estado de su verificación (observación del admin y documentos presentados)
+  async miVerificacion() {
+    if (this.esDemo) return null;
+    return this.get<{
+      estadoCuenta: string;
+      observacion: string | null;
+      documentos: { ci: boolean; antecedentes: boolean; experiencia: boolean };
+    }>('/trabajadores/mi-perfil/verificacion');
+  }
+
+  // TRABAJADOR: vuelve a subir documentos mientras está en revisión
+  async actualizarDocumentos(docs: { urlCi?: string; urlAntecedentes?: string; urlExperiencia?: string }) {
+    if (this.esDemo) return null;
+    return this.accion(() => this.patch('/trabajadores/mi-perfil/documentos', docs), false);
+  }
+
+  // TRABAJADOR: cambia sus especialidades y zonas
+  async actualizarServicios(especialidades: string[], zonas: string[]): Promise<string | null> {
+    if (!especialidades.length || !zonas.length) return 'Elige al menos una especialidad y una zona.';
+    if (this.esDemo) return 'En la demo no se guardan cambios de perfil.';
+    return this.accion(
+      () =>
+        this.patch('/trabajadores/mi-perfil/servicios', {
+          categoriasIds: this.idsCategorias(especialidades),
+          zonasIds: this.idsZonas(zonas),
+        }),
+      false,
+    );
   }
 
   // Solo en la demo: en la versión conectada el backend ya creó al trabajador en revisión
@@ -681,7 +741,8 @@ interface TrabajadorApi {
   opiniones: { cliente: string; puntaje: number; comentario: string; fecha: string }[];
   correo?: string;
   ciNumero?: string;
-  documentos?: string[];
+  documentos?: { ci: boolean; antecedentes: boolean; experiencia: boolean };
+  observacion?: string | null;
 }
 
 interface PedidoApi {
@@ -740,8 +801,12 @@ function aTrabajador(t: TrabajadorApi, motivoRechazo?: string): Trabajador {
     zonas: t.zonas,
     experiencia: '',
     estado: t.estadoCuenta,
-    documentos: t.documentos ?? [],
-    motivoRechazo,
+    documentos: t.documentos
+      ? [t.documentos.ci && 'CI', t.documentos.antecedentes && 'Antecedentes', t.documentos.experiencia && 'Experiencia'].filter(
+          (d): d is string => !!d,
+        )
+      : [],
+    motivoRechazo: t.observacion ?? motivoRechazo,
     promedio: t.promedio,
     trabajosRealizados: t.trabajosRealizados,
     opiniones: t.opiniones.map((o) => ({ ...o, fecha: String(o.fecha).slice(0, 10) })),
