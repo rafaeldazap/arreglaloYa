@@ -65,7 +65,7 @@
                   </div>
                   <label class="check"><input type="checkbox" [(ngModel)]="incluyeMateriales" /> El monto incluye materiales</label>
                   <label for="inicio-{{ p.id }}">¿Cuándo puedes ir?</label>
-                  <input id="inicio-{{ p.id }}" type="datetime-local" [(ngModel)]="fechaInicio" />
+                  <input id="inicio-{{ p.id }}" type="datetime-local" [(ngModel)]="fechaInicio" [min]="ahora()" />
                   @if (error()) { <p class="error">{{ error() }}</p> }
                   <div class="acciones">
                     <button class="btn" (click)="enviarCotizacion(p)">Enviar cotización</button>

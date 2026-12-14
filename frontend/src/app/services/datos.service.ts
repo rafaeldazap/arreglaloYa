@@ -399,6 +399,7 @@ export class DatosService {
   ): Promise<string | null> {
     if (datos.monto <= 0) return 'Indica el monto del trabajo.';
     if (!datos.fechaInicio) return 'Indica la fecha y hora en que puedes hacer el trabajo.';
+    if (new Date(datos.fechaInicio).getTime() <= Date.now()) return 'La fecha y hora propuestas deben ser futuras.';
     if (datos.duracionHoras <= 0) return 'Indica cuántas horas dura el trabajo.';
     const cruce = this.hayCruce(t.id, datos.fechaInicio, datos.duracionHoras);
     if (cruce) return `Ese horario se cruza con tu trabajo "${cruce.descripcion}". Elige otra hora.`;

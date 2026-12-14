@@ -182,6 +182,10 @@ export class CotizacionesService {
 
     if (dto.fechaInicioAgendada && dto.duracionEstimadaMinutos) {
       fechaInicioPropuesta = new Date(dto.fechaInicioAgendada);
+      // No se puede proponer hacer el trabajo en una fecha y hora que ya pasó
+      if (fechaInicioPropuesta.getTime() <= Date.now()) {
+        throw new BadRequestException('La fecha y hora propuestas deben ser futuras');
+      }
       fechaFinPropuesta = await this.verificarSolapamientoAgenda(
         trabajador.idPerfil,
         trabajador.margenErrorMin || 0,

@@ -35,3 +35,12 @@ export const nombresMotivo: Record<string, string> = {
   INCUMPLIMIENTO_PAGO: 'Problema con el pago',
   ROBO: 'Robo o daño a la propiedad',
 };
+
+// Fecha y hora locales en el formato de los <input> ("AAAA-MM-DD" o "AAAA-MM-DDTHH:mm")
+export function fechaLocal(d: Date = new Date()): string {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+export function fechaHoraLocal(d: Date = new Date()): string {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}

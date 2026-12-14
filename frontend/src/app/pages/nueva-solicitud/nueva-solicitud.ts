@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { DatosService } from '../../services/datos.service';
+import { fechaLocal } from '../../formato';
 
 @Component({
   selector: 'app-nueva-solicitud',
@@ -23,6 +24,7 @@ export class NuevaSolicitud implements OnInit {
   zona = '';
   direccion = '';
   fecha = '';
+  hoy = fechaLocal(); // no se puede elegir un día que ya pasó
   montoOfrecido: number | null = null;
   fotos = signal<string[]>([]);
   error = signal('');
@@ -56,6 +58,10 @@ export class NuevaSolicitud implements OnInit {
   async publicar() {
     if (!this.categoria || !this.descripcion || !this.zona || !this.direccion || !this.fecha) {
       this.error.set('Completa la categoría, la descripción, la zona, la dirección y la fecha.');
+      return;
+    }
+    if (this.fecha < this.hoy) {
+      this.error.set('La fecha del servicio no puede ser anterior a hoy.');
       return;
     }
     if (this.fotos().length === 0) {

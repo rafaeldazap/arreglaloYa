@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Pedido, Suspension } from '../../models';
 import { AuthService } from '../../services/auth.service';
 import { DatosService } from '../../services/datos.service';
-import { estrellas, fechaHora, nombresEstado } from '../../formato';
+import { estrellas, fechaHora, fechaHoraLocal, fechaLocal, nombresEstado } from '../../formato';
 
 type Pestana = 'disponibles' | 'trabajos' | 'agenda' | 'perfil';
 
@@ -62,6 +62,7 @@ export class PanelTrabajador {
   monto: number | null = null;
   incluyeMateriales = false;
   fechaInicio = '';
+  ahora = () => fechaHoraLocal(); // mínimo del selector de fecha y hora
   duracionHoras = 2;
 
   abrirCotizacion(p: Pedido) {
@@ -75,7 +76,11 @@ export class PanelTrabajador {
     this.costoVisita = 0;
     this.monto = p.montoOfrecido || null;
     this.incluyeMateriales = false;
-    this.fechaInicio = `${p.fecha}T09:00`;
+    // Por defecto la fecha que pidió el cliente a las 09:00; si ya pasó, mañana a las 09:00
+    const manana = new Date();
+    manana.setDate(manana.getDate() + 1);
+    const sugerida = `${p.fecha}T09:00`;
+    this.fechaInicio = sugerida > this.ahora() ? sugerida : `${fechaLocal(manana)}T09:00`;
     this.duracionHoras = 2;
   }
 
