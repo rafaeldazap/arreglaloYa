@@ -4,6 +4,7 @@ export type EstadoCuenta = 'REVISION' | 'ACTIVO' | 'SUSPENDIDO' | 'BLOQUEADO_PER
 
 export type EstadoPedido =
   | 'PENDIENTE'
+  | 'BAJO_REVISION'
   | 'APROBADO'
   | 'EN_PROCESO'
   | 'FINALIZADO'
@@ -31,6 +32,21 @@ export interface Opinion {
   fecha: string;
 }
 
+export interface Suspension {
+  idSuspension: number;
+  motivo: string;
+  fechaInicio: string;
+  fechaFin: string;
+  dias: number;
+  activa: boolean;
+  esVigente: boolean;
+  fechaCreacion: string;
+  creadoPor?: string;
+  fechaLevantamiento?: string;
+  observacionLevantamiento?: string;
+  levantadoPor?: string;
+}
+
 export interface Trabajador {
   id: number; // id del perfil de trabajador
   idUsuario?: number;
@@ -41,6 +57,7 @@ export interface Trabajador {
   zonas: string[];
   experiencia: string;
   estado: EstadoCuenta;
+  suspendidoHasta?: string;
   documentos: string[];
   motivoRechazo?: string;
   promedio: number;
@@ -86,6 +103,28 @@ export interface Reclamo {
   fecha: string;
   estado: 'EN_REVISION' | 'PROCEDENTE' | 'IMPROCEDENTE';
   resolucion?: string;
+}
+
+export type MotivoCancelacion =
+  | 'CAMBIO_DE_PLANES'
+  | 'ENCONTRE_OTRO_TRABAJADOR'
+  | 'PRECIO_ELEVADO'
+  | 'PROBLEMA_RESUELTO'
+  | 'DEMORA_DEL_TRABAJADOR'
+  | 'OTRO';
+
+// Lo que devuelve GET /solicitudes/:id/cancelacion/previsualizar
+export interface PrevisualizacionCancelacion {
+  idSolicitud: number;
+  puedeCancelar: boolean;
+  razonBloqueo: string | null;
+  estadoActual: string;
+  horasAnticipacion: number | null;
+  montoAnticipo: number;
+  porcentajePenalizacion: number;
+  montoPenalizacion: number;
+  montoReembolso: number;
+  consecuencias: string[];
 }
 
 export interface EventoHistorial {

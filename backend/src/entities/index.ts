@@ -10,3 +10,5 @@ export * from './TransaccionPago';
 export * from './ReclamoSancion';
 export * from './Calificacion';
 export * from './HistorialEstado';
+export * from './SuspensionTrabajador';
+export * from './CancelacionSolicitud';

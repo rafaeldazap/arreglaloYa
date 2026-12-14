@@ -13,6 +13,8 @@ import {
   ReclamoSancion,
   Calificacion,
   HistorialEstado,
+  SuspensionTrabajador,
+  CancelacionSolicitud,
 } from '../entities';
 
 export const getTypeOrmConfig = (configService: ConfigService): TypeOrmModuleOptions => ({
@@ -35,6 +37,8 @@ export const getTypeOrmConfig = (configService: ConfigService): TypeOrmModuleOpt
     ReclamoSancion,
     Calificacion,
     HistorialEstado,
+    SuspensionTrabajador,
+    CancelacionSolicitud,
   ],
   // DB_SYNC=true crea/actualiza las tablas automáticamente (útil en Codespaces).
   // Si ya ejecutaste base_de_datos.sql puedes dejarlo en false.
