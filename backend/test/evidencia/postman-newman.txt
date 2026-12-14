@@ -1,0 +1,254 @@
+newman
+
+Arréglalo Ya – API REST
+
+❏ 1. Autenticación
+↳ Login Cliente (guarda token)
+  POST http://localhost:8080/api/v1/auth/login [201 Created, 1.33kB, 126ms]
+  ✓  Responde 200 o 201
+
+↳ Login Trabajador (guarda token)
+  POST http://localhost:8080/api/v1/auth/login [201 Created, 1.35kB, 78ms]
+  ✓  Responde 200 o 201
+
+↳ Login Administrador (guarda token)
+  POST http://localhost:8080/api/v1/auth/login [201 Created, 1.32kB, 72ms]
+  ✓  Responde 200 o 201
+
+↳ Login con contraseña incorrecta (401)
+  POST http://localhost:8080/api/v1/auth/login [401 Unauthorized, 1.13kB, 73ms]
+  ✓  Responde 401
+
+↳ Mi perfil sin token (401)
+  GET http://localhost:8080/api/v1/auth/me [401 Unauthorized, 1.12kB, 3ms]
+  ✓  Responde 401
+
+↳ Mi perfil (/auth/me)
+  GET http://localhost:8080/api/v1/auth/me [200 OK, 1.19kB, 6ms]
+  ✓  Responde 200
+
+↳ Actualizar mis datos
+  PATCH http://localhost:8080/api/v1/auth/me [200 OK, 1.19kB, 7ms]
+  ✓  Responde 200
+
+↳ Registro de cliente
+  POST http://localhost:8080/api/v1/auth/registro-cliente [201 Created, 1.37kB, 75ms]
+  ✓  Responde 201
+
+↳ Registro de trabajador (queda EN REVISIÓN)
+  POST http://localhost:8080/api/v1/auth/registro-trabajador [201 Created, 1.38kB, 81ms]
+  ✓  Responde 201
+
+↳ Registro de trabajador sin documentos (400)
+  POST http://localhost:8080/api/v1/auth/registro-trabajador [400 Bad Request, 1.45kB, 4ms]
+  ✓  Responde 400
+
+❏ 2. Catálogos
+↳ Categorías activas (público)
+  GET http://localhost:8080/api/v1/categorias [200 OK, 1.31kB, 5ms]
+  ✓  Responde 200
+
+↳ Zonas activas (público)
+  GET http://localhost:8080/api/v1/zonas [200 OK, 1.45kB, 5ms]
+  ✓  Responde 200
+
+↳ Admin: todas las categorías
+  GET http://localhost:8080/api/v1/categorias/todas [200 OK, 1.31kB, 6ms]
+  ✓  Responde 200
+
+↳ Admin: crear categoría
+  POST http://localhost:8080/api/v1/categorias [201 Created, 1.08kB, 6ms]
+  ✓  Responde 201
+
+↳ Admin: crear zona
+  POST http://localhost:8080/api/v1/zonas [201 Created, 1.07kB, 5ms]
+  ✓  Responde 201
+
+↳ Cliente intenta crear categoría (403)
+  POST http://localhost:8080/api/v1/categorias [403 Forbidden, 1.19kB, 3ms]
+  ✓  Responde 403
+
+❏ 3. Trabajadores
+↳ Buscar trabajadores verificados (público)
+  GET http://localhost:8080/api/v1/trabajadores?categoria=1&zona=1 [200 OK, 1.76kB, 9ms]
+  ✓  Responde 200
+
+↳ Panel: trabajadores con reputación (público)
+  GET http://localhost:8080/api/v1/panel/trabajadores [200 OK, 2.1kB, 16ms]
+  ✓  Responde 200
+
+↳ Admin: trabajadores pendientes (guarda id)
+  GET http://localhost:8080/api/v1/panel/trabajadores/todos [200 OK, 3.5kB, 10ms]
+  ✓  Responde 200
+  ✓  El trabajador nuevo está en revisión
+
+↳ Admin: ver documentos del trabajador
+  GET http://localhost:8080/api/v1/trabajadores/6/documentos [200 OK, 1.33kB, 4ms]
+  ✓  Responde 200
+
+↳ Admin: observar sin motivo (400)
+  PATCH http://localhost:8080/api/v1/trabajadores/6/verificar [400 Bad Request, 1.2kB, 4ms]
+  ✓  Responde 400
+
+↳ Admin: aprobar trabajador
+  PATCH http://localhost:8080/api/v1/trabajadores/6/verificar [200 OK, 1.15kB, 9ms]
+  ✓  Responde 200
+
+↳ Admin: suspender trabajador 7 días
+  POST http://localhost:8080/api/v1/trabajadores/6/suspender [201 Created, 1.36kB, 10ms]
+  ✓  Responde 200 o 201
+
+↳ Historial de suspensiones
+  GET http://localhost:8080/api/v1/trabajadores/6/suspensiones [200 OK, 1.52kB, 12ms]
+  ✓  Responde 200
+
+↳ Admin: levantar suspensión
+  PATCH http://localhost:8080/api/v1/trabajadores/6/levantar-suspension [200 OK, 1.19kB, 12ms]
+  ✓  Responde 200
+
+↳ Trabajador: configurar agenda
+  PATCH http://localhost:8080/api/v1/trabajadores/mi-perfil/agenda-qr [200 OK, 1.48kB, 12ms]
+  ✓  Responde 200
+
+❏ 4. Solicitudes
+↳ Solicitud con fecha pasada (400)
+  POST http://localhost:8080/api/v1/solicitudes [400 Bad Request, 1.16kB, 5ms]
+  ✓  Responde 400
+
+↳ Cliente publica solicitud (guarda id)
+  POST http://localhost:8080/api/v1/solicitudes [201 Created, 1.79kB, 17ms]
+  ✓  Responde 201
+
+↳ Trabajador publica solicitud (403)
+  POST http://localhost:8080/api/v1/solicitudes [403 Forbidden, 1.19kB, 3ms]
+  ✓  Responde 403
+
+↳ Trabajador: bandeja de su zona
+  GET http://localhost:8080/api/v1/solicitudes/bandeja-zonal [200 OK, 1.78kB, 9ms]
+  ✓  Responde 200
+
+↳ Detalle de la solicitud
+  GET http://localhost:8080/api/v1/solicitudes/4 [200 OK, 1.78kB, 6ms]
+  ✓  Responde 200
+
+↳ Historial de la solicitud
+  GET http://localhost:8080/api/v1/solicitudes/4/historial [200 OK, 1.25kB, 12ms]
+  ✓  Responde 200
+
+❏ 5. Cotizaciones
+↳ Trabajador cotiza (guarda id)
+  POST http://localhost:8080/api/v1/cotizaciones [201 Created, 1.57kB, 24ms]
+  ✓  Responde 201
+
+↳ Cotizaciones de la solicitud
+  GET http://localhost:8080/api/v1/cotizaciones/solicitud/4 [200 OK, 1.57kB, 11ms]
+  ✓  Responde 200
+
+↳ Cliente acepta la cotización
+  PATCH http://localhost:8080/api/v1/cotizaciones/3/responder?estado=ACEPTADA [200 OK, 1.66kB, 28ms]
+  ✓  Responde 200 o 201
+
+❏ 6. Pagos y ejecución
+↳ Anticipo con monto incorrecto (400)
+  POST http://localhost:8080/api/v1/pagos [400 Bad Request, 1.19kB, 13ms]
+  ✓  Responde 400
+
+↳ Cliente paga anticipo 25%
+  POST http://localhost:8080/api/v1/pagos [201 Created, 1.21kB, 15ms]
+  ✓  Responde 201
+
+↳ Trabajador inicia el servicio
+  PATCH http://localhost:8080/api/v1/panel/pedidos/4/iniciar [200 OK, 1.06kB, 51ms]
+  ✓  Responde 200
+
+↳ Trabajador marca terminado
+  PATCH http://localhost:8080/api/v1/panel/pedidos/4/terminar [200 OK, 1.07kB, 9ms]
+  ✓  Responde 200
+
+↳ Cliente paga saldo 75% (guarda id)
+  POST http://localhost:8080/api/v1/pagos [201 Created, 1.2kB, 19ms]
+  ✓  Responde 201
+
+↳ Trabajador confirma el saldo (FINALIZADO)
+  PATCH http://localhost:8080/api/v1/pagos/6/confirmar [200 OK, 1.32kB, 20ms]
+  ✓  Responde 200 o 201
+
+↳ Pagos de la solicitud
+  GET http://localhost:8080/api/v1/pagos/solicitud/4 [200 OK, 1.39kB, 8ms]
+  ✓  Responde 200
+
+↳ Pedidos del cliente
+  GET http://localhost:8080/api/v1/panel/pedidos [200 OK, 15.24kB, 51ms]
+  ✓  Responde 200
+  ✓  Quedó FINALIZADO
+
+❏ 7. Calificaciones y reclamos
+↳ Cliente califica
+  POST http://localhost:8080/api/v1/calificaciones [201 Created, 1.31kB, 18ms]
+  ✓  Responde 201
+
+↳ Calificar dos veces (rechazado)
+  POST http://localhost:8080/api/v1/calificaciones [400 Bad Request, 1.17kB, 13ms]
+  ✓  Responde 400 o 409
+
+↳ Cliente registra reclamo (guarda id)
+  POST http://localhost:8080/api/v1/reclamos [201 Created, 1.35kB, 11ms]
+  ✓  Responde 201
+
+↳ Reclamo de la solicitud
+  GET http://localhost:8080/api/v1/reclamos/solicitud/4 [200 OK, 1.34kB, 11ms]
+  ✓  Responde 200
+
+↳ Admin: todos los reclamos
+  GET http://localhost:8080/api/v1/reclamos [200 OK, 1.68kB, 5ms]
+  ✓  Responde 200
+
+↳ Admin: resolver reclamo (improcedente)
+  PATCH http://localhost:8080/api/v1/reclamos/2/resolver [200 OK, 1.56kB, 9ms]
+  ✓  Responde 200
+
+❏ 8. Cancelación
+↳ Cliente publica otra solicitud
+  POST http://localhost:8080/api/v1/solicitudes [201 Created, 1.74kB, 9ms]
+  ✓  Responde 201
+
+↳ Previsualizar consecuencias de cancelar
+  GET http://localhost:8080/api/v1/solicitudes/5/cancelacion/previsualizar [200 OK, 1.46kB, 8ms]
+  ✓  Responde 200
+
+↳ Cancelar con motivo
+  PATCH http://localhost:8080/api/v1/solicitudes/5/cancelar [200 OK, 2.19kB, 18ms]
+  ✓  Responde 200
+
+❏ 9. Estadísticas (admin)
+↳ Panel de estadísticas
+  GET http://localhost:8080/api/v1/estadisticas/admin?agrupacion=mes [200 OK, 4.56kB, 9ms]
+  ✓  Responde 200
+
+↳ Rango de fechas inválido (400)
+  GET http://localhost:8080/api/v1/estadisticas/admin?desde=2026-12-31&hasta=2026-12-01 [400 Bad Request, 1.22kB, 3ms]
+  ✓  Responde 400
+
+↳ Cliente sin permiso (403)
+  GET http://localhost:8080/api/v1/estadisticas/admin [403 Forbidden, 1.19kB, 3ms]
+  ✓  Responde 403
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                55 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                55 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │                57 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 1818ms                                     │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 39.46kB (approx)                          │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 19ms [min: 3ms, max: 126ms, s.d.: 25ms] │
+└────────────────────────────────────────────────────────────────┘

@@ -1,0 +1,46 @@
+▶ porcentaje() del panel de estadísticas
+  ✔ calcula el porcentaje con un decimal (0.41789ms)
+  ✔ devuelve 0 cuando no hay solicitudes (no divide entre cero) (0.088745ms)
+✔ porcentaje() del panel de estadísticas (1.1208ms)
+▶ fechas en hora de Bolivia (UTC-4)
+  ✔ el día empieza a las 04:00 UTC (0.329539ms)
+  ✔ a las 23:00 de Bolivia todavía es el mismo día (0.077739ms)
+  ✔ esDiaPasado: ayer sí, hoy y mañana no (0.076041ms)
+✔ fechas en hora de Bolivia (UTC-4) (0.597833ms)
+▶ formato de documentos del trabajador
+  ✔ acepta imágenes, PDF en base64 y URLs http(s) (0.38049ms)
+  ✔ rechaza otros tipos de archivo (0.19483ms)
+✔ formato de documentos del trabajador (0.759412ms)
+▶ privacidad de la dirección (sanitizeSolicitud)
+  ✔ el cliente dueño siempre ve su dirección (0.25162ms)
+  ✔ un trabajador que solo está cotizando NO ve la dirección (0.134287ms)
+  ✔ el trabajador asignado la ve recién cuando está APROBADO o EN_PROCESO (0.160486ms)
+  ✔ el administrador siempre la ve (0.131206ms)
+✔ privacidad de la dirección (sanitizeSolicitud) (0.799388ms)
+▶ LoginDto
+  ✔ acepta correo y contraseña válidos (3.989923ms)
+  ✔ rechaza un correo mal escrito (0.96767ms)
+✔ LoginDto (5.994153ms)
+▶ RegistroTrabajadorDto
+  ✔ acepta un registro completo (1.042196ms)
+  ✔ exige CI y antecedentes (0.422587ms)
+  ✔ exige al menos una especialidad y una zona (0.366088ms)
+  ✔ rechaza contraseñas de menos de 6 caracteres (0.254642ms)
+✔ RegistroTrabajadorDto (2.295418ms)
+▶ Mi cuenta
+  ✔ teléfono con letras no es válido (0.527791ms)
+  ✔ la nueva contraseña debe tener 6+ caracteres (0.261959ms)
+  ✔ el trabajador debe dejar al menos una especialidad y una zona (0.433705ms)
+✔ Mi cuenta (1.511339ms)
+▶ FiltroEstadisticasDto
+  ✔ acepta filtros válidos (1.116894ms)
+  ✔ rechaza fecha inválida, id negativo y agrupación desconocida (0.224655ms)
+✔ FiltroEstadisticasDto (1.422626ms)
+ℹ tests 22
+ℹ suites 8
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 616.616407
