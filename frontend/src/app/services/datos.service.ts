@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, retry, timer } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   Catalogo,
@@ -96,8 +96,20 @@ export class DatosService {
     }
   }
 
+  // Las consultas (GET) se reintentan hasta 2 veces si el servidor no respondió (status 0)
+  // o estaba arrancando (502/503/504). Así un corte momentáneo no muestra el aviso de error.
   private get<T>(ruta: string) {
-    return firstValueFrom(this.http.get<T>(this.api + ruta));
+    return firstValueFrom(
+      this.http.get<T>(this.api + ruta).pipe(
+        retry({
+          count: 2,
+          delay: (error: HttpErrorResponse, intento) => {
+            if ([0, 502, 503, 504].includes(error.status)) return timer(intento * 1000);
+            throw error; // otros errores (400, 401, 403, 404...) no se reintentan
+          },
+        }),
+      ),
+    );
   }
 
   // Ejecuta una o varias llamadas a la API, vuelve a cargar los datos y devuelve el error (o null)
