@@ -17,6 +17,7 @@ import { PagosModule } from './modules/pagos/pagos.module';
 import { CalificacionesModule } from './modules/calificaciones/calificaciones.module';
 import { ReclamosModule } from './modules/reclamos/reclamos.module';
 import { PanelModule } from './modules/panel/panel.module';
+import { EscalamientoModule } from './modules/escalamiento/escalamiento.module';
 import { EstadisticasModule } from './modules/estadisticas/estadisticas.module';
 
 @Module({
@@ -45,6 +46,7 @@ import { EstadisticasModule } from './modules/estadisticas/estadisticas.module';
     CalificacionesModule,
     ReclamosModule,
     PanelModule,
+    EscalamientoModule,
     EstadisticasModule,
   ],
   providers: [
