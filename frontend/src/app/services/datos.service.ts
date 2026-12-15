@@ -1,10 +1,24 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, retry, timer } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Catalogo, Cotizacion, EstadoPedido, MotivoReclamo, Pago, Pedido, Trabajador, Usuario } from '../models';
+import {
+  Catalogo,
+  Cotizacion,
+  EstadoPedido,
+  MotivoCancelacion,
+  MotivoReclamo,
+  Pago,
+  Pedido,
+  PrevisualizacionCancelacion,
+  Suspension,
+  Trabajador,
+  Usuario,
+} from '../models';
 import { AuthService } from './auth.service';
 import { categoriasDemo, pedidosDemo, trabajadoresDemo, zonasDemo } from './datos-demo';
+import { nombresMotivoCancelacion } from '../formato';
+import { abrirDocumento } from '../archivos';
 
 // Todas las pantallas leen y cambian los datos SOLO a través de este servicio.
 // - Versión conectada (npm start): cada acción llama a la API REST del backend NestJS
@@ -83,8 +97,20 @@ export class DatosService {
     }
   }
 
+  // Las consultas (GET) se reintentan hasta 2 veces si el servidor no respondió (status 0)
+  // o estaba arrancando (502/503/504). Así un corte momentáneo no muestra el aviso de error.
   private get<T>(ruta: string) {
-    return firstValueFrom(this.http.get<T>(this.api + ruta));
+    return firstValueFrom(
+      this.http.get<T>(this.api + ruta).pipe(
+        retry({
+          count: 2,
+          delay: (error: HttpErrorResponse, intento) => {
+            if ([0, 502, 503, 504].includes(error.status)) return timer(intento * 1000);
+            throw error; // otros errores (400, 401, 403, 404...) no se reintentan
+          },
+        }),
+      ),
+    );
   }
 
   // Ejecuta una o varias llamadas a la API, vuelve a cargar los datos y devuelve el error (o null)
@@ -310,19 +336,27 @@ export class DatosService {
     return null;
   }
 
-  // RN-12: con 24 horas o más de anticipación se devuelve el anticipo; con menos, se libera al trabajador
-  async cancelarPedido(id: number) {
-    if (!this.esDemo) return this.accion(() => this.patch(`/solicitudes/${id}/cancelar`));
-    const p = this.buscarPedido(id);
-    let detalle = 'El cliente canceló la solicitud';
-    const c = this.cotizacionAceptada(p);
-    if (p.estado === 'APROBADO' && c) {
-      const horas = (new Date(c.fechaInicio).getTime() - Date.now()) / 3600000;
-      detalle += horas >= 24
-        ? '. Se devuelve el anticipo al cliente (RN-12)'
-        : '. Faltaban menos de 24 horas: el anticipo se libera al trabajador (RN-12)';
+  // Muestra qué pasaría al cancelar (estado, anticipo, penalización y reembolso) sin cambiar nada
+  async previsualizarCancelacion(id: number): Promise<{ datos: PrevisualizacionCancelacion | null; error: string | null }> {
+    if (this.esDemo) return { datos: this.previsualizarDemo(this.buscarPedido(id)), error: null };
+    try {
+      const datos = await this.get<PrevisualizacionCancelacion>(`/solicitudes/${id}/cancelacion/previsualizar`);
+      return { datos, error: null };
+    } catch (e) {
+      return { datos: null, error: this.auth.mensajeError(e as HttpErrorResponse) };
     }
-    this.actualizar(id, (x) => ({ ...x, estado: 'CANCELADO' }), detalle);
+  }
+
+  // RN-12: con 24 horas o más de anticipación se devuelve el anticipo; con menos, se libera al trabajador
+  async cancelarPedido(id: number, motivo: MotivoCancelacion, detalle: string): Promise<string | null> {
+    const cuerpo = { motivo, ...(detalle.trim() && { detalle: detalle.trim() }) };
+    if (!this.esDemo) return this.accion(() => this.patch(`/solicitudes/${id}/cancelar`, cuerpo), false);
+    const previa = this.previsualizarDemo(this.buscarPedido(id));
+    if (!previa.puedeCancelar) return previa.razonBloqueo;
+    const resumen = previa.montoPenalizacion > 0
+      ? ` Faltaban menos de 24 horas: el anticipo de Bs ${previa.montoPenalizacion} se libera al trabajador (RN-12).`
+      : previa.montoReembolso > 0 ? ` Se devuelve el anticipo de Bs ${previa.montoReembolso} al cliente (RN-12).` : '';
+    this.actualizar(id, (x) => ({ ...x, estado: 'CANCELADO' }), `El cliente canceló la solicitud (${nombresMotivoCancelacion[motivo]}).${resumen}`);
     return null;
   }
 
@@ -378,6 +412,7 @@ export class DatosService {
   ): Promise<string | null> {
     if (datos.monto <= 0) return 'Indica el monto del trabajo.';
     if (!datos.fechaInicio) return 'Indica la fecha y hora en que puedes hacer el trabajo.';
+    if (new Date(datos.fechaInicio).getTime() <= Date.now()) return 'La fecha y hora propuestas deben ser futuras.';
     if (datos.duracionHoras <= 0) return 'Indica cuántas horas dura el trabajo.';
     const cruce = this.hayCruce(t.id, datos.fechaInicio, datos.duracionHoras);
     if (cruce) return `Ese horario se cruza con tu trabajo "${cruce.descripcion}". Elige otra hora.`;
@@ -442,6 +477,52 @@ export class DatosService {
     return null;
   }
 
+  // ADMIN: abre un documento del trabajador en una pestaña nueva (se pide al backend solo cuando se necesita)
+  async verDocumento(idPerfil: number, nombre: string): Promise<string | null> {
+    if (this.esDemo) return 'En la demo no hay archivos reales.';
+    const campo = ({ CI: 'ci', Antecedentes: 'antecedentes', Experiencia: 'experiencia' } as const)[nombre as 'CI'];
+    try {
+      const docs = await this.get<Record<string, string | null>>(`/trabajadores/${idPerfil}/documentos`);
+      if (!docs[campo]) return 'El trabajador no presentó ese documento.';
+      await abrirDocumento(docs[campo]!);
+      return null;
+    } catch (e) {
+      const m = this.auth.mensajeError(e as HttpErrorResponse);
+      this.errorApi.set(m);
+      return m;
+    }
+  }
+
+  // TRABAJADOR: estado de su verificación (observación del admin y documentos presentados)
+  async miVerificacion() {
+    if (this.esDemo) return null;
+    return this.get<{
+      estadoCuenta: string;
+      observacion: string | null;
+      documentos: { ci: boolean; antecedentes: boolean; experiencia: boolean };
+    }>('/trabajadores/mi-perfil/verificacion');
+  }
+
+  // TRABAJADOR: vuelve a subir documentos mientras está en revisión
+  async actualizarDocumentos(docs: { urlCi?: string; urlAntecedentes?: string; urlExperiencia?: string }) {
+    if (this.esDemo) return null;
+    return this.accion(() => this.patch('/trabajadores/mi-perfil/documentos', docs), false);
+  }
+
+  // TRABAJADOR: cambia sus especialidades y zonas
+  async actualizarServicios(especialidades: string[], zonas: string[]): Promise<string | null> {
+    if (!especialidades.length || !zonas.length) return 'Elige al menos una especialidad y una zona.';
+    if (this.esDemo) return 'En la demo no se guardan cambios de perfil.';
+    return this.accion(
+      () =>
+        this.patch('/trabajadores/mi-perfil/servicios', {
+          categoriasIds: this.idsCategorias(especialidades),
+          zonasIds: this.idsZonas(zonas),
+        }),
+      false,
+    );
+  }
+
   // Solo en la demo: en la versión conectada el backend ya creó al trabajador en revisión
   agregarTrabajadorEnRevision(d: { nombre: string; correo: string; ci: string; especialidades: string[]; zonas: string[] }) {
     if (!this.esDemo) return;
@@ -462,6 +543,92 @@ export class DatosService {
       lista.map((t) => (t.id === id ? { ...t, estado: 'SUSPENDIDO', motivoRechazo: motivo } : t)),
     );
     return null;
+  }
+
+  // RF-17: Suspender temporalmente a un trabajador
+  async suspenderTrabajador(id: number, motivo: string, dias: number, fechaFin?: string) {
+    if (!this.esDemo) {
+      return this.accion(() =>
+        this.post(`/trabajadores/${id}/suspender`, {
+          motivo,
+          dias,
+          ...(fechaFin ? { fechaFin } : {}),
+        }),
+      );
+    }
+    const fin = fechaFin ? new Date(fechaFin) : new Date(Date.now() + dias * 24 * 60 * 60 * 1000);
+    this.trabajadores.update((lista) =>
+      lista.map((t) =>
+        t.id === id
+          ? { ...t, estado: 'SUSPENDIDO', suspendidoHasta: fin.toISOString(), motivoRechazo: motivo }
+          : t,
+      ),
+    );
+    return null;
+  }
+
+  // RF-17: Levantar suspensión anticipadamente
+  async levantarSuspensionTrabajador(id: number, motivo?: string) {
+    if (!this.esDemo) {
+      return this.accion(() =>
+        this.patch(`/trabajadores/${id}/levantar-suspension`, { motivo }),
+      );
+    }
+    this.trabajadores.update((lista) =>
+      lista.map((t) =>
+        t.id === id ? { ...t, estado: 'ACTIVO', suspendidoHasta: undefined, motivoRechazo: undefined } : t,
+      ),
+    );
+    return null;
+  }
+
+  // RF-17: Consultar historial de suspensiones
+  async consultarSuspensionesTrabajador(id: number): Promise<{
+    idPerfil: number;
+    nombreTrabajador: string;
+    estadoCuentaActual: string;
+    suspendidoHasta: string | null;
+    totalSuspensiones: number;
+    historial: Suspension[];
+  }> {
+    if (!this.esDemo) {
+      try {
+        return await this.get(`/trabajadores/${id}/suspensiones`);
+      } catch (e) {
+        console.error('Error al consultar suspensiones:', e);
+        return {
+          idPerfil: id,
+          nombreTrabajador: '',
+          estadoCuentaActual: 'DESCONOCIDO',
+          suspendidoHasta: null,
+          totalSuspensiones: 0,
+          historial: [],
+        };
+      }
+    }
+    const t = this.obtenerTrabajador(id);
+    return {
+      idPerfil: id,
+      nombreTrabajador: t?.nombre || '',
+      estadoCuentaActual: t?.estado || 'ACTIVO',
+      suspendidoHasta: t?.suspendidoHasta || null,
+      totalSuspensiones: t?.estado === 'SUSPENDIDO' ? 1 : 0,
+      historial: t?.estado === 'SUSPENDIDO'
+        ? [
+            {
+              idSuspension: 1,
+              motivo: t.motivoRechazo || 'Suspensión temporal por administración',
+              fechaInicio: new Date().toISOString(),
+              fechaFin: t.suspendidoHasta || new Date().toISOString(),
+              dias: 7,
+              activa: true,
+              esVigente: true,
+              fechaCreacion: new Date().toISOString(),
+              creadoPor: 'Administrador Demo',
+            },
+          ]
+        : [],
+    };
   }
 
   async agregarCatalogo(tipo: 'categoria' | 'zona', nombre: string): Promise<string | null> {
@@ -510,6 +677,41 @@ export class DatosService {
     return this.pedidos().find((p) => p.id === id)!;
   }
 
+  // Versión simple de las reglas de cancelación del backend, para el modo demo
+  private previsualizarDemo(p: Pedido): PrevisualizacionCancelacion {
+    const redondear = (n: number) => Math.round(n * 100) / 100;
+    const anticipo = p.pagos.find((pg) => pg.tipo === 'ANTICIPO_25')?.monto ?? 0;
+    const c = this.cotizacionAceptada(p);
+    const horas = p.estado === 'APROBADO' && c ? redondear((new Date(c.fechaInicio).getTime() - Date.now()) / 3600000) : null;
+    const base = {
+      idSolicitud: p.id,
+      estadoActual: p.estado,
+      horasAnticipacion: horas,
+      montoAnticipo: anticipo,
+      porcentajePenalizacion: 0,
+      montoPenalizacion: 0,
+      montoReembolso: 0,
+    };
+    if (p.estado !== 'PENDIENTE' && p.estado !== 'BAJO_REVISION' && p.estado !== 'APROBADO') {
+      return { ...base, puedeCancelar: false, razonBloqueo: 'Este pedido ya no se puede cancelar en su estado actual.', consecuencias: [] };
+    }
+    const porcentaje = anticipo > 0 && horas !== null && horas < 24 ? 100 : 0;
+    const penalizacion = redondear((anticipo * porcentaje) / 100);
+    const consecuencias = ['La solicitud pasará a estado Cancelado. Esta acción no se puede deshacer.'];
+    if (porcentaje > 0) consecuencias.push(`Faltan menos de 24 h: el anticipo (Bs ${anticipo}) se entrega al trabajador. No hay reembolso.`);
+    else if (anticipo > 0) consecuencias.push(`No hay penalización: se reembolsa el anticipo completo (Bs ${anticipo}).`);
+    else consecuencias.push('No hay penalización.');
+    return {
+      ...base,
+      puedeCancelar: true,
+      razonBloqueo: null,
+      porcentajePenalizacion: porcentaje,
+      montoPenalizacion: penalizacion,
+      montoReembolso: redondear(anticipo - penalizacion),
+      consecuencias,
+    };
+  }
+
   // Cambia un pedido y deja el evento en su historial
   private actualizar(id: number, cambio: (p: Pedido) => Pedido, evento: string) {
     this.pedidos.update((lista) =>
@@ -539,7 +741,8 @@ interface TrabajadorApi {
   opiniones: { cliente: string; puntaje: number; comentario: string; fecha: string }[];
   correo?: string;
   ciNumero?: string;
-  documentos?: string[];
+  documentos?: { ci: boolean; antecedentes: boolean; experiencia: boolean };
+  observacion?: string | null;
 }
 
 interface PedidoApi {
@@ -598,8 +801,12 @@ function aTrabajador(t: TrabajadorApi, motivoRechazo?: string): Trabajador {
     zonas: t.zonas,
     experiencia: '',
     estado: t.estadoCuenta,
-    documentos: t.documentos ?? [],
-    motivoRechazo,
+    documentos: t.documentos
+      ? [t.documentos.ci && 'CI', t.documentos.antecedentes && 'Antecedentes', t.documentos.experiencia && 'Experiencia'].filter(
+          (d): d is string => !!d,
+        )
+      : [],
+    motivoRechazo: t.observacion ?? motivoRechazo,
     promedio: t.promedio,
     trabajosRealizados: t.trabajosRealizados,
     opiniones: t.opiniones.map((o) => ({ ...o, fecha: String(o.fecha).slice(0, 10) })),

@@ -8,16 +8,20 @@ Proyecto de la materia Sistemas de Información I.
 
 | Parte | Tecnología |
 |---|---|
-| Frontend | Angular 22, TypeScript, HTML, CSS |
-| Backend | NestJS (Node.js), API REST |
-| Base de datos | PostgreSQL con TypeORM |
+| Frontend | Angular 22, TypeScript 6, HTML, CSS, Chart.js 4 |
+| Backend | NestJS 10 (Node.js), API REST, Swagger |
+| Base de datos | PostgreSQL 16 con TypeORM 0.3 |
+| Seguridad | JWT (@nestjs/jwt), bcryptjs, class-validator, Helmet, límite de peticiones |
+| Pruebas | node:test (unitarias e integración), Postman/newman |
 | Versión de Node.js del equipo | 24 (LTS) |
 
 ## Estructura
 
 ```
 frontend/   Aplicación Angular
-backend/    API REST NestJS
+backend/    API REST NestJS (+ base_de_datos.sql, datos_prueba_estadisticas.sql, test/)
+postman/    Colección de Postman con el recorrido completo de la API
+docs/       Demo para GitHub Pages (sin backend)
 ```
 
 ## Cómo correr el proyecto
@@ -76,11 +80,16 @@ En el Codespace: `psql -h db -U postgres arreglaloya` (contraseña `postgres`), 
 - Registro e inicio de sesión; el trabajador queda en revisión hasta que el administrador lo apruebe
 - Solicitudes, cotizaciones con control de cruce de horarios (RN-10), pagos con anticipo del 25% y doble firma, calificaciones, reclamos con sanción, categorías y zonas, caducidad a los 30 días (RN-08)
 - Módulo `panel`: junta en una sola respuesta los datos que cada pantalla necesita y crea las cuentas de prueba
+- Verificación de trabajadores: CI y antecedentes obligatorios (imagen o PDF), observación con motivo y reenvío de documentos
+- Suspensión temporal de trabajadores con historial; cancelación con motivo y penalización (RN-12); panel de estadísticas
+- Mi cuenta: editar nombre, teléfono, contraseña y (trabajador) especialidades y zonas
+- Fechas: no se puede agendar ni cotizar en el pasado (hora de Bolivia)
 
 **Frontend (Angular)** — conectado al backend en todas las pantallas
 - Cliente: buscar trabajadores, ver perfiles, publicar solicitud con fotos, recibir cotizaciones, aceptar y pagar el anticipo (simulado), firmar conformidad y pago del saldo, calificar, reclamar y cancelar (RN-12)
 - Trabajador: pedidos de su zona y especialidad, cotizar, iniciar y terminar trabajos, confirmar el pago recibido, agenda y perfil
-- Administrador: aprobar o rechazar trabajadores, administrar categorías y zonas, resolver reclamos y ver reportes
+- Administrador: revisar documentos y aprobar u observar trabajadores, suspenderlos, administrar categorías y zonas, resolver reclamos y ver estadísticas con gráficos
+- Todos: pantalla Mi cuenta; las consultas se reintentan solas si el servidor no responde un momento
 
 **Versión demo:** `docs/index.html` (GitHub Pages) funciona sin backend con datos de prueba (`npm run build -- --configuration demo`).
 
@@ -102,6 +111,25 @@ En el Codespace: `psql -h db -U postgres arreglaloya` (contraseña `postgres`), 
 | Calificar | POST /api/v1/calificaciones |
 | Reclamar / resolver | POST /api/v1/reclamos, PATCH /api/v1/reclamos/:id/resolver |
 | Aprobar o rechazar trabajador | PATCH /api/v1/trabajadores/:id/verificar |
+| Panel de estadísticas (admin) | GET /api/v1/estadisticas/admin?desde=&hasta=&idCategoria=&idZona=&agrupacion= |
+| Ver documentos de un trabajador (admin) | GET /api/v1/trabajadores/:id/documentos |
+| Verificación propia / reenviar documentos | GET /api/v1/trabajadores/mi-perfil/verificacion, PATCH .../mi-perfil/documentos |
+| Suspender / levantar / historial | POST /api/v1/trabajadores/:id/suspender, PATCH .../levantar-suspension, GET .../suspensiones |
+| Previsualizar cancelación | GET /api/v1/solicitudes/:id/cancelacion/previsualizar |
+| Mi cuenta | PATCH /api/v1/auth/me, PATCH /api/v1/auth/me/password, PATCH /api/v1/trabajadores/mi-perfil/servicios |
+
+La documentación completa de cada endpoint (parámetros, cuerpo y respuestas) está en Swagger: `http://localhost:8080/api/v1/swagger-ui`.
+
+## Pruebas
+
+```
+cd backend
+npm test            # 22 pruebas unitarias y de validación
+npm run test:api    # 24 pruebas de integración (con el backend corriendo)
+npx newman run ../postman/ArreglaloYa.postman_collection.json -e ../postman/ArreglaloYa.postman_environment.json
+```
+
+Detalle en `backend/test/README.md`; la salida de la última ejecución está en `backend/test/evidencia/`.
 
 ## Equipo
 

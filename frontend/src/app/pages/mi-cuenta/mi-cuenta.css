@@ -1,0 +1,9 @@
+.angosto { max-width: 640px; }
+.seccion { margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px; }
+.seccion h2 { font-size: 1.15rem; margin-bottom: 4px; }
+.seccion .btn { align-self: flex-start; margin-top: 8px; }
+.opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-bottom: 8px; }
+.opcion { font-weight: 400; display: flex; align-items: center; gap: 8px; }
+.opcion input { width: auto; }
+.ok { color: #1e7a5a; margin: 4px 0; }
+input:disabled { background: #f1f3f6; color: var(--gris); }

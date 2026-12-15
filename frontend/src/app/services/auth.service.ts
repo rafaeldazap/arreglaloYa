@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { map, Observable, of, tap, throwError } from 'rxjs';
+import { Observable, firstValueFrom, map, of, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Usuario } from '../models';
 
@@ -26,6 +26,15 @@ function aRespuesta(r: RespuestaApi): RespuestaAuth {
   };
 }
 
+export interface PerfilApi {
+  idUsuario: number;
+  nombreCompleto: string;
+  telefono: string | null;
+  correo: string;
+  rol: Usuario['rol'];
+  estadoCuenta: Usuario['estadoCuenta'];
+}
+
 export interface DatosRegistro {
   nombre: string;
   correo: string;
@@ -35,6 +44,10 @@ export interface DatosRegistro {
   ci?: string;
   categoriasIds?: number[];
   zonasIds?: number[];
+  // Documentos de verificación (base64)
+  urlCi?: string;
+  urlAntecedentes?: string;
+  urlExperiencia?: string;
   // Solo para la demo
   especialidades?: string[];
   zonas?: string[];
@@ -78,6 +91,9 @@ export class AuthService {
             ciNumero: datos.ci,
             categoriasIds: datos.categoriasIds,
             zonasIds: datos.zonasIds,
+            urlCi: datos.urlCi,
+            urlAntecedentes: datos.urlAntecedentes,
+            ...(datos.urlExperiencia && { urlExperiencia: datos.urlExperiencia }),
           })
         : this.http.post<RespuestaApi>(`${this.api}/registro-cliente`, base);
     return peticion.pipe(
@@ -102,6 +118,38 @@ export class AuthService {
     if (err.status === 0) return 'No se pudo conectar con el servidor. ¿Está corriendo el backend?';
     const m = err.error?.message;
     return Array.isArray(m) ? m.join('. ') : m ?? 'Ocurrió un error inesperado';
+  }
+
+  // ---------- Mi cuenta ----------
+
+  // Datos actuales del usuario según el backend (también refresca el estado de la cuenta guardado)
+  async miPerfil() {
+    const p = await firstValueFrom(this.http.get<PerfilApi>(`${this.api}/me`));
+    this.actualizarUsuario({ nombre: p.nombreCompleto, estadoCuenta: p.estadoCuenta });
+    return p;
+  }
+
+  async actualizarPerfil(datos: { nombreCompleto: string; telefono: string }) {
+    const p = await firstValueFrom(this.http.patch<PerfilApi>(`${this.api}/me`, datos));
+    this.actualizarUsuario({ nombre: p.nombreCompleto });
+    return p;
+  }
+
+  cambiarPassword(passwordActual: string, passwordNueva: string) {
+    return firstValueFrom(
+      this.http.patch<{ mensaje: string }>(`${this.api}/me/password`, { passwordActual, passwordNueva }),
+    );
+  }
+
+  // Cambia datos del usuario en sesión sin pedir un token nuevo
+  private actualizarUsuario(cambios: Partial<Usuario>) {
+    const actual = this.usuario();
+    if (!actual) return;
+    const nuevo = { ...actual, ...cambios };
+    try {
+      localStorage.setItem('usuario', JSON.stringify(nuevo));
+    } catch {}
+    this.usuario.set(nuevo);
   }
 
   private guardarSesion(r: RespuestaAuth) {

@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Post,
   Patch,
   Param,
   Query,
@@ -13,12 +14,16 @@ import { TrabajadoresService } from './trabajadores.service';
 import { VerificarTrabajadorDto } from './dto/verificar-trabajador.dto';
 import { ConfigurarAgendaQrDto } from './dto/configurar-agenda-qr.dto';
 import { BuscarTrabajadoresQueryDto } from './dto/buscar-trabajadores-query.dto';
+import { SuspenderTrabajadorDto } from './dto/suspender-trabajador.dto';
+import { LevantarSuspensionDto } from './dto/levantar-suspension.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RolUsuario } from '../../common/enums';
 import { Usuario } from '../../entities/Usuario';
+import { ActualizarDocumentosDto } from './dto/actualizar-documentos.dto';
+import { ActualizarServiciosDto } from './dto/actualizar-servicios.dto';
 
 @ApiTags('Trabajadores')
 @Controller('trabajadores')
@@ -72,6 +77,42 @@ export class TrabajadoresController {
     return this.trabajadoresService.verificarTrabajador(id, dto);
   }
 
+  @Get(':id/documentos')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
+  @ApiOperation({ summary: 'Ver los documentos (CI, antecedentes, experiencia) de un trabajador (solo ADMIN)' })
+  documentos(@Param('id', ParseIntPipe) id: number) {
+    return this.trabajadoresService.documentos(id);
+  }
+
+  @Get('mi-perfil/verificacion')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.TRABAJADOR)
+  @ApiOperation({ summary: 'Estado de verificación del trabajador: observación del admin y documentos presentados' })
+  miVerificacion(@CurrentUser() usuario: Usuario) {
+    return this.trabajadoresService.miVerificacion(usuario);
+  }
+
+  @Patch('mi-perfil/documentos')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.TRABAJADOR)
+  @ApiOperation({ summary: 'Volver a subir documentos mientras la cuenta está en revisión' })
+  actualizarDocumentos(@CurrentUser() usuario: Usuario, @Body() dto: ActualizarDocumentosDto) {
+    return this.trabajadoresService.actualizarDocumentos(usuario, dto);
+  }
+
+  @Patch('mi-perfil/servicios')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.TRABAJADOR)
+  @ApiOperation({ summary: 'Cambiar mis especialidades y zonas de atención' })
+  actualizarServicios(@CurrentUser() usuario: Usuario, @Body() dto: ActualizarServiciosDto) {
+    return this.trabajadoresService.actualizarServicios(usuario, dto);
+  }
+
   @Patch('mi-perfil/agenda-qr')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -82,5 +123,42 @@ export class TrabajadoresController {
     @Body() dto: ConfigurarAgendaQrDto,
   ) {
     return this.trabajadoresService.configurarAgendaQr(usuario, dto);
+  }
+
+  @Post(':id/suspender')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
+  @ApiOperation({ summary: 'Suspender temporalmente a un trabajador estableciendo motivo y periodo (Solo ADMIN)' })
+  suspender(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SuspenderTrabajadorDto,
+    @CurrentUser() admin: Usuario,
+  ) {
+    return this.trabajadoresService.suspender(id, dto, admin);
+  }
+
+  @Get(':id/suspensiones')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Consultar historial de suspensiones del trabajador (ADMIN o el propio trabajador)' })
+  consultarSuspensiones(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() usuario: Usuario,
+  ) {
+    return this.trabajadoresService.consultarSuspensiones(id, usuario);
+  }
+
+  @Patch(':id/levantar-suspension')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
+  @ApiOperation({ summary: 'Levantar anticipadamente la suspensión temporal de un trabajador (Solo ADMIN)' })
+  levantarSuspension(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: LevantarSuspensionDto,
+    @CurrentUser() admin: Usuario,
+  ) {
+    return this.trabajadoresService.levantarSuspension(id, dto, admin);
   }
 }

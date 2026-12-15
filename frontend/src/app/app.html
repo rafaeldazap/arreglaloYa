@@ -18,7 +18,7 @@
             <a routerLink="/admin/escalamiento" routerLinkActive="activo">Escalamiento</a>
           }
         }
-        <span class="saludo">Hola, {{ u.nombre }}</span>
+        <a routerLink="/mi-cuenta" routerLinkActive="activo" class="saludo" title="Mi cuenta">Hola, {{ u.nombre }}</a>
         <button class="btn btn-borde" (click)="salir()">Salir</button>
       } @else {
         <a routerLink="/buscar" routerLinkActive="activo">Buscar trabajadores</a>

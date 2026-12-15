@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Rol } from '../../models';
 import { AuthService } from '../../services/auth.service';
 import { DatosService } from '../../services/datos.service';
+import { leerDocumento } from '../../archivos';
 
 @Component({
   selector: 'app-registro',
@@ -24,6 +25,8 @@ export class Registro {
   ci = '';
   especialidades: string[] = [];
   zonas: string[] = [];
+  // Documentos de verificación ya leídos en base64
+  documentos: { ci?: string; antecedentes?: string; experiencia?: string } = {};
   error = signal('');
   enviado = signal(false);
   cargando = signal(false);
@@ -34,10 +37,28 @@ export class Registro {
     else lista.push(valor);
   }
 
+  async elegirDocumento(tipo: 'ci' | 'antecedentes' | 'experiencia', evento: Event) {
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    delete this.documentos[tipo];
+    if (!archivo) return;
+    try {
+      this.documentos[tipo] = await leerDocumento(archivo);
+      this.error.set('');
+    } catch (e) {
+      input.value = '';
+      this.error.set((e as Error).message);
+    }
+  }
+
   registrar() {
     this.error.set('');
     if (this.rol === 'TRABAJADOR' && (!this.ci || this.especialidades.length === 0 || this.zonas.length === 0)) {
       this.error.set('Indica tu CI, al menos una especialidad y una zona.');
+      return;
+    }
+    if (this.rol === 'TRABAJADOR' && !this.datos.esDemo && (!this.documentos.ci || !this.documentos.antecedentes)) {
+      this.error.set('Sube la foto de tu carnet y el certificado de antecedentes.');
       return;
     }
     this.cargando.set(true);
@@ -54,6 +75,9 @@ export class Registro {
           zonas: this.zonas,
           categoriasIds: this.datos.idsCategorias(this.especialidades),
           zonasIds: this.datos.idsZonas(this.zonas),
+          urlCi: this.documentos.ci,
+          urlAntecedentes: this.documentos.antecedentes,
+          urlExperiencia: this.documentos.experiencia,
         }),
       })
       .subscribe({

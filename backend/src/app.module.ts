@@ -18,6 +18,7 @@ import { CalificacionesModule } from './modules/calificaciones/calificaciones.mo
 import { ReclamosModule } from './modules/reclamos/reclamos.module';
 import { PanelModule } from './modules/panel/panel.module';
 import { EscalamientoModule } from './modules/escalamiento/escalamiento.module';
+import { EstadisticasModule } from './modules/estadisticas/estadisticas.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { EscalamientoModule } from './modules/escalamiento/escalamiento.module';
     ReclamosModule,
     PanelModule,
     EscalamientoModule,
+    EstadisticasModule,
   ],
   providers: [
     {

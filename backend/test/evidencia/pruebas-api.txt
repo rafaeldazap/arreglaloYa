@@ -1,0 +1,42 @@
+▶ Autenticación
+  ✔ CP-01 inicio de sesión válido devuelve un token y el rol (87.991191ms)
+  ✔ CP-02 contraseña incorrecta: acceso denegado (401) (85.556756ms)
+  ✔ CP-03 ruta protegida sin token: 401 (4.905603ms)
+  ✔ CP-04 token alterado: 401 (6.000779ms)
+  ✔ CP-05 registro con un correo que ya existe: 400 (8.82864ms)
+  ✔ CP-06 registro de trabajador sin documentos obligatorios: 400 (15.586822ms)
+✔ Autenticación (525.809803ms)
+▶ Autorización por roles
+  ✔ CP-07 un cliente no puede ver las estadísticas del admin: 403 (16.660612ms)
+  ✔ CP-08 un trabajador no puede publicar solicitudes: 403 (22.824264ms)
+  ✔ CP-09 un cliente no puede aprobar trabajadores: 403 (6.736143ms)
+✔ Autorización por roles (46.862112ms)
+▶ Estadísticas del administrador
+  ✔ CP-10 devuelve resumen, categorías, zonas y evolución (14.164084ms)
+  ✔ CP-11 rango de fechas al revés: 400 (8.214279ms)
+  ✔ CP-12 categoría inexistente: 404 (6.794586ms)
+✔ Estadísticas del administrador (29.424771ms)
+▶ Verificación de trabajadores
+  ✔ CP-13 registro de trabajador con documentos queda EN REVISIÓN (127.688421ms)
+  ✔ CP-14 observar sin motivo: 400 (15.795176ms)
+  ✔ CP-15 el admin puede ver los documentos y aprobar (28.511257ms)
+✔ Verificación de trabajadores (172.366883ms)
+▶ Proceso completo de un servicio
+  ✔ CP-16 no se puede publicar una solicitud con fecha pasada: 400 (10.782827ms)
+  ✔ CP-17 el cliente publica una solicitud (23.621644ms)
+  ✔ CP-18 el trabajador no ve la dirección mientras cotiza (51.849574ms)
+  ✔ CP-19 cotizar con una fecha pasada: 400 (17.260952ms)
+  ✔ CP-20 el trabajador envía una cotización (38.431626ms)
+  ✔ CP-21 el cliente acepta y paga el 25% de anticipo (monto incorrecto: 400) (57.556906ms)
+  ✔ CP-22 con el anticipo pagado, el trabajador ve la dirección, inicia y termina (74.242581ms)
+  ✔ CP-23 doble firma: el cliente paga el saldo y el trabajador confirma: FINALIZADO (68.199398ms)
+  ✔ CP-24 el cliente califica una sola vez (47.490968ms)
+✔ Proceso completo de un servicio (390.315358ms)
+ℹ tests 24
+ℹ suites 5
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1273.383812
