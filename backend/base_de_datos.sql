@@ -108,7 +108,7 @@ CREATE TABLE cotizacion (
 CREATE TABLE transaccion_pago (
     id_pago SERIAL PRIMARY KEY,
     id_solicitud INTEGER NOT NULL REFERENCES solicitud_servicio(id_solicitud),
-    tipo VARCHAR(15) NOT NULL CHECK (tipo IN ('ANTICIPO_25', 'SALDO_75')),
+    tipo VARCHAR(15) NOT NULL CHECK (tipo IN ('ANTICIPO_25', 'SALDO_75', 'PARCIAL')),
     medio_pago VARCHAR(20) NOT NULL CHECK (medio_pago IN ('PASARELA_APP', 'EFECTIVO', 'QR_TRABAJADOR')),
     monto NUMERIC(10,2) NOT NULL,
     url_comprobante VARCHAR(255),
@@ -127,7 +127,8 @@ CREATE TABLE reclamo_sancion (
     url_pruebas VARCHAR(255),
     estado_resolucion VARCHAR(15) NOT NULL DEFAULT 'EN_REVISION'
         CHECK (estado_resolucion IN ('EN_REVISION', 'PROCEDENTE', 'IMPROCEDENTE')),
-    dias_suspension INTEGER NOT NULL DEFAULT 0
+    dias_suspension INTEGER NOT NULL DEFAULT 0,
+    fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE calificacion (
@@ -181,6 +182,34 @@ CREATE TABLE cancelacion_solicitud (
     monto_penalizacion NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (monto_penalizacion >= 0),
     monto_reembolso NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (monto_reembolso >= 0),
     fecha_cancelacion TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Escalamiento de reclamos (plazo configurable, responsable y bitácora de decisiones)
+CREATE TABLE configuracion_escalamiento (
+    id_configuracion INTEGER PRIMARY KEY,
+    plazo_minutos INTEGER NOT NULL DEFAULT 4320 CHECK (plazo_minutos > 0),
+    fecha_actualizacion TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    id_actualizado_por INTEGER REFERENCES usuario(id_usuario)
+);
+
+CREATE TABLE gestion_reclamo (
+    id_gestion SERIAL PRIMARY KEY,
+    id_reclamo INTEGER NOT NULL UNIQUE REFERENCES reclamo_sancion(id_reclamo) ON DELETE CASCADE,
+    id_responsable INTEGER REFERENCES usuario(id_usuario),
+    escalado BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha_escalamiento TIMESTAMPTZ
+);
+
+CREATE TABLE decision_reclamo (
+    id_decision SERIAL PRIMARY KEY,
+    id_reclamo INTEGER NOT NULL REFERENCES reclamo_sancion(id_reclamo) ON DELETE CASCADE,
+    tipo VARCHAR(30) NOT NULL
+        CHECK (tipo IN ('ESCALAMIENTO_AUTOMATICO', 'ESCALAMIENTO_MANUAL', 'REASIGNACION', 'RESOLUCION')),
+    detalle VARCHAR(500) NOT NULL,
+    fecha TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    id_administrador INTEGER REFERENCES usuario(id_usuario),
+    id_responsable_anterior INTEGER REFERENCES usuario(id_usuario),
+    id_responsable_nuevo INTEGER REFERENCES usuario(id_usuario)
 );
 
 -- Datos iniciales
