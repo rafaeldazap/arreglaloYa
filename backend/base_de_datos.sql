@@ -108,7 +108,7 @@ CREATE TABLE cotizacion (
 CREATE TABLE transaccion_pago (
     id_pago SERIAL PRIMARY KEY,
     id_solicitud INTEGER NOT NULL REFERENCES solicitud_servicio(id_solicitud),
-    tipo VARCHAR(15) NOT NULL CHECK (tipo IN ('ANTICIPO_25', 'SALDO_75')),
+    tipo VARCHAR(15) NOT NULL CHECK (tipo IN ('ANTICIPO_25', 'SALDO_75', 'PARCIAL')),
     medio_pago VARCHAR(20) NOT NULL CHECK (medio_pago IN ('PASARELA_APP', 'EFECTIVO', 'QR_TRABAJADOR')),
     monto NUMERIC(10,2) NOT NULL,
     url_comprobante VARCHAR(255),
