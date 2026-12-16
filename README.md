@@ -124,8 +124,8 @@ La documentación completa de cada endpoint (parámetros, cuerpo y respuestas) e
 
 ```
 cd backend
-npm test            # 22 pruebas unitarias y de validación
-npm run test:api    # 24 pruebas de integración (con el backend corriendo)
+npm test            # 36 pruebas unitarias y de validación
+npm run test:api    # 31 pruebas de integración (con el backend corriendo)
 npx newman run ../postman/ArreglaloYa.postman_collection.json -e ../postman/ArreglaloYa.postman_environment.json
 ```
 

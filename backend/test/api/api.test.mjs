@@ -262,3 +262,127 @@ describe('Proceso completo de un servicio', () => {
     assert.ok(otra.status >= 400 && otra.status < 500, 'una segunda calificación se rechaza');
   });
 });
+
+describe('Cancelación de solicitudes', () => {
+  let idSolicitud;
+
+  // Publica una solicitud de prueba del cliente y devuelve su id
+  async function publicar(descripcion) {
+    const r = await api('POST', '/solicitudes', {
+      token: cliente,
+      body: {
+        idCategoria: idPlomeria,
+        idZona: idCentro,
+        descripcion,
+        direccionExacta: 'Calle Jordán #210',
+        montoOfrecido: 200,
+        fechaInicioAgendada: enDias(5),
+        fotosUrls: [PNG_1X1],
+      },
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.datos));
+    return r.datos.idSolicitud;
+  }
+
+  const cancelar = (id, token, body) => api('PATCH', `/solicitudes/${id}/cancelar`, { token, body });
+
+  async function estadoDe(id) {
+    return (await api('GET', `/solicitudes/${id}`, { token: cliente })).datos.estado;
+  }
+
+  before(async () => {
+    idSolicitud = await publicar('Grifo que gotea (prueba automática de cancelación)');
+  });
+
+  it('CP-25 previsualizar una solicitud PENDIENTE: se puede, 0% y no la modifica', async () => {
+    const r = await api('GET', `/solicitudes/${idSolicitud}/cancelacion/previsualizar`, { token: cliente });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.estadoActual, 'PENDIENTE');
+    assert.equal(r.datos.puedeCancelar, true);
+    assert.equal(r.datos.porcentajePenalizacion, 0);
+    assert.equal(await estadoDe(idSolicitud), 'PENDIENTE');
+  });
+
+  it('CP-26 motivo OTRO sin detalle: 400', async () => {
+    const r = await cancelar(idSolicitud, cliente, { motivo: 'OTRO' });
+    assert.equal(r.status, 400);
+    assert.match(String(r.datos.message), /mínimo 10 caracteres/);
+  });
+
+  it('CP-27 motivo que no existe: 400', async () => {
+    const r = await cancelar(idSolicitud, cliente, { motivo: 'NO_EXISTE' });
+    assert.equal(r.status, 400);
+    assert.match(String(r.datos.message), /El motivo debe ser uno de/);
+  });
+
+  it('CP-28 otro usuario no puede cancelar una solicitud ajena: 403', async () => {
+    const r = await cancelar(idSolicitud, trabajador, { motivo: 'CAMBIO_DE_PLANES' });
+    assert.equal(r.status, 403);
+    assert.equal(await estadoDe(idSolicitud), 'PENDIENTE', 'la solicitud no cambió');
+  });
+
+  it('CP-29 cancelación exitosa: queda CANCELADO y el registro se puede consultar', async () => {
+    const detalle = 'Ya no estaré en casa esa semana';
+    const r = await cancelar(idSolicitud, cliente, { motivo: 'OTRO', detalle });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(await estadoDe(idSolicitud), 'CANCELADO');
+
+    const registro = await api('GET', `/solicitudes/${idSolicitud}/cancelacion`, { token: cliente });
+    assert.equal(registro.status, 200);
+    assert.equal(registro.datos.idSolicitud, idSolicitud);
+    assert.equal(registro.datos.motivo, 'OTRO');
+    assert.equal(registro.datos.detalle, detalle);
+    assert.equal(registro.datos.estadoAlCancelar, 'PENDIENTE');
+    assert.equal(registro.datos.porcentajePenalizacion, 0);
+    assert.equal(registro.datos.montoReembolso, 0);
+  });
+
+  it('CP-30 cancelar dos veces la misma solicitud: 409', async () => {
+    const r = await cancelar(idSolicitud, cliente, { motivo: 'CAMBIO_DE_PLANES' });
+    assert.equal(r.status, 409);
+  });
+
+  it('CP-31 una solicitud EN_PROCESO no se puede cancelar: 400', async () => {
+    const total = 200;
+    const id = await publicar('Cambio de tubería (prueba automática de cancelación)');
+    const cotizacion = await api('POST', '/cotizaciones', {
+      token: trabajador,
+      body: {
+        idSolicitud: id,
+        requiereVisita: false,
+        costoVisita: 0,
+        montoTotalPropuesto: total,
+        incluyeMateriales: true,
+        fechaInicioAgendada: enDias(5),
+        duracionEstimadaMinutos: 60,
+      },
+    });
+    assert.equal(cotizacion.status, 201, JSON.stringify(cotizacion.datos));
+    const idCotizacion = cotizacion.datos.idCotizacion ?? cotizacion.datos.cotizacion?.idCotizacion;
+    const acepta = await api('PATCH', `/cotizaciones/${idCotizacion}/responder?estado=ACEPTADA`, { token: cliente, body: {} });
+    assert.equal(acepta.status, 200, JSON.stringify(acepta.datos));
+    const anticipo = await api('POST', '/pagos', {
+      token: cliente,
+      body: { idSolicitud: id, tipo: 'ANTICIPO_25', medioPago: 'PASARELA_APP', monto: total * 0.25 },
+    });
+    assert.equal(anticipo.status, 201, JSON.stringify(anticipo.datos));
+    assert.equal((await api('PATCH', `/panel/pedidos/${id}/iniciar`, { token: trabajador })).status, 200);
+
+    const r = await cancelar(id, cliente, { motivo: 'CAMBIO_DE_PLANES' });
+    const estado = await estadoDe(id);
+
+    // Se termina el servicio para liberar la agenda del trabajador y poder repetir las pruebas
+    await api('PATCH', `/panel/pedidos/${id}/terminar`, { token: trabajador });
+    const saldo = await api('POST', '/pagos', {
+      token: cliente,
+      body: { idSolicitud: id, tipo: 'SALDO_75', medioPago: 'EFECTIVO', monto: total * 0.75 },
+    });
+    const idSaldo = saldo.datos.idPago ?? saldo.datos.pago?.idPago;
+    await api('PATCH', `/pagos/${idSaldo}/confirmar`, { token: trabajador });
+
+    assert.equal(r.status, 400);
+    assert.match(String(r.datos.message), /ya inició el servicio/);
+    assert.equal(estado, 'EN_PROCESO', 'la solicitud no cambió');
+    assert.equal(await estadoDe(id), 'FINALIZADO');
+  });
+});
