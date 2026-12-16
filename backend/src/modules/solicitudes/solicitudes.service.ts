@@ -30,6 +30,7 @@ import {
   sanitizeHistorial,
   sanitizeSolicitud,
 } from '../../common/serializers/entity-sanitizer';
+import { calcularPenalizacion, redondear } from '../../common/utils/cancelacion';
 import { esDiaPasado } from '../../common/utils/fechas';
 
 // Resultado de evaluar si una solicitud se puede cancelar y qué pasaría con el anticipo (RN-12)
@@ -45,19 +46,6 @@ export interface ConsecuenciasCancelacion {
   consecuencias: string[];
 }
 
-// RN-12: con 24 horas o más de anticipación no hay penalización
-const HORAS_MINIMAS_SIN_PENALIZACION = 24;
-
-// Estados en los que ya no se permite cancelar y la explicación que se muestra
-const RAZONES_BLOQUEO: Partial<Record<EstadoSolicitud, string>> = {
-  [EstadoSolicitud.EN_PROCESO]:
-    'El trabajador ya inició el servicio, por eso no se puede cancelar. Si hay un problema, usa "Reportar un problema".',
-  [EstadoSolicitud.FINALIZADO]: 'El servicio ya finalizó, por eso no se puede cancelar.',
-  [EstadoSolicitud.CANCELADO]: 'La solicitud ya fue cancelada.',
-  [EstadoSolicitud.FUERA_DE_TIEMPO]:
-    'La solicitud caducó automáticamente al cumplir 30 días sin concretarse (RN-08), por eso no se puede cancelar.',
-};
-
 // Texto en español de cada motivo, para el historial del pedido
 const ETIQUETAS_MOTIVO_CANCELACION: Record<MotivoCancelacion, string> = {
   [MotivoCancelacion.CAMBIO_DE_PLANES]: 'Cambio de planes',
@@ -67,10 +55,6 @@ const ETIQUETAS_MOTIVO_CANCELACION: Record<MotivoCancelacion, string> = {
   [MotivoCancelacion.DEMORA_DEL_TRABAJADOR]: 'Demora del trabajador',
   [MotivoCancelacion.OTRO]: 'Otro',
 };
-
-function redondear(valor: number): number {
-  return Math.round((valor + Number.EPSILON) * 100) / 100;
-}
 
 @Injectable()
 export class SolicitudesService {
@@ -289,24 +273,21 @@ export class SolicitudesService {
     const inicio = solicitud.fechaInicioAgendada ? new Date(solicitud.fechaInicioAgendada) : null;
     const horasAnticipacion = inicio ? redondear((inicio.getTime() - Date.now()) / 3_600_000) : null;
 
-    const razonBloqueo = RAZONES_BLOQUEO[solicitud.estado];
-    if (razonBloqueo) {
-      return {
-        puedeCancelar: false,
-        razonBloqueo,
-        estadoActual: solicitud.estado,
-        horasAnticipacion,
-        montoAnticipo,
-        porcentajePenalizacion: 0,
-        montoPenalizacion: 0,
-        montoReembolso: 0,
-        consecuencias: [],
-      };
-    }
+    const penalizacion = calcularPenalizacion(
+      solicitud.estado,
+      anticipo ? montoAnticipo : null,
+      horasAnticipacion,
+    );
+    const resultado = {
+      ...penalizacion,
+      estadoActual: solicitud.estado,
+      horasAnticipacion,
+      montoAnticipo,
+    };
+    if (!penalizacion.puedeCancelar) return { ...resultado, consecuencias: [] };
 
     // PENDIENTE, BAJO_REVISION o APROBADO
     const consecuencias = ['La solicitud pasará a estado Cancelado. Esta acción no se puede deshacer.'];
-    let porcentajePenalizacion = 0;
 
     if (solicitud.estado === EstadoSolicitud.APROBADO) {
       consecuencias.push('El trabajador asignado ya no realizará el servicio.');
@@ -316,12 +297,11 @@ export class SolicitudesService {
         consecuencias.push(
           `El servicio no tiene fecha agendada: no hay penalización y se reembolsa al cliente el anticipo completo (Bs ${montoAnticipo}).`,
         );
-      } else if (horasAnticipacion >= HORAS_MINIMAS_SIN_PENALIZACION) {
+      } else if (penalizacion.porcentajePenalizacion === 0) {
         consecuencias.push(
           `Se cancela con ${horasAnticipacion} h de anticipación (24 h o más): no hay penalización y se reembolsa al cliente el anticipo completo (Bs ${montoAnticipo}).`,
         );
       } else {
-        porcentajePenalizacion = 100;
         consecuencias.push(
           horasAnticipacion < 0
             ? 'La fecha agendada del servicio ya pasó.'
@@ -336,18 +316,7 @@ export class SolicitudesService {
       );
     }
 
-    const montoPenalizacion = redondear((montoAnticipo * porcentajePenalizacion) / 100);
-    return {
-      puedeCancelar: true,
-      razonBloqueo: null,
-      estadoActual: solicitud.estado,
-      horasAnticipacion,
-      montoAnticipo,
-      porcentajePenalizacion,
-      montoPenalizacion,
-      montoReembolso: redondear(montoAnticipo - montoPenalizacion),
-      consecuencias,
-    };
+    return { ...resultado, consecuencias };
   }
 
   private validarClienteDuenoOAdmin(s: SolicitudServicio, usuario: Usuario) {
