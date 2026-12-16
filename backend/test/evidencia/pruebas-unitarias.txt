@@ -1,0 +1,68 @@
+▶ calcularPenalizacion(): cancelación sin anticipo pagado
+  ✔ PENDIENTE: se puede cancelar sin penalización, aunque falten pocas horas (1.2849ms)
+  ✔ BAJO_REVISION: se puede cancelar sin penalización, aunque falten pocas horas (0.1647ms)
+  ✔ APROBADO sin anticipo: 0%, aunque falten pocas horas (0.1372ms)
+✔ calcularPenalizacion(): cancelación sin anticipo pagado (2.5915ms)
+▶ calcularPenalizacion(): APROBADO con anticipo pagado
+  ✔ con 48 h de anticipación: 0% y reembolso total (0.203ms)
+  ✔ con exactamente 24 h: 0% (el límite favorece al cliente) (0.0972ms)
+  ✔ con 23.99 h: 100% (justo debajo del límite) (0.1083ms)
+  ✔ con 5 h: 100% y reembolso 0 (0.1155ms)
+  ✔ con la fecha ya pasada (horas negativas): 100% (0.122ms)
+  ✔ sin fecha agendada: 0% y reembolso total (0.1089ms)
+✔ calcularPenalizacion(): APROBADO con anticipo pagado (1.1227ms)
+▶ calcularPenalizacion(): estados que no permiten cancelar
+  ✔ EN_PROCESO: no se puede y explica la razón (0.3585ms)
+  ✔ FINALIZADO: no se puede y explica la razón (0.0871ms)
+  ✔ CANCELADO: no se puede y explica la razón (0.1292ms)
+  ✔ FUERA_DE_TIEMPO: no se puede y explica la razón (0.9067ms)
+✔ calcularPenalizacion(): estados que no permiten cancelar (1.6721ms)
+▶ calcularPenalizacion(): redondeo
+  ✔ redondea los montos a 2 decimales (0.1657ms)
+✔ calcularPenalizacion(): redondeo (0.2363ms)
+▶ porcentaje() del panel de estadísticas
+  ✔ calcula el porcentaje con un decimal (0.5973ms)
+  ✔ devuelve 0 cuando no hay solicitudes (no divide entre cero) (0.1088ms)
+✔ porcentaje() del panel de estadísticas (1.652ms)
+▶ fechas en hora de Bolivia (UTC-4)
+  ✔ el día empieza a las 04:00 UTC (0.3149ms)
+  ✔ a las 23:00 de Bolivia todavía es el mismo día (0.1216ms)
+  ✔ esDiaPasado: ayer sí, hoy y mañana no (0.1216ms)
+✔ fechas en hora de Bolivia (UTC-4) (0.7969ms)
+▶ formato de documentos del trabajador
+  ✔ acepta imágenes, PDF en base64 y URLs http(s) (0.3645ms)
+  ✔ rechaza otros tipos de archivo (0.1547ms)
+✔ formato de documentos del trabajador (0.7265ms)
+▶ privacidad de la dirección (sanitizeSolicitud)
+  ✔ el cliente dueño siempre ve su dirección (0.4184ms)
+  ✔ un trabajador que solo está cotizando NO ve la dirección (0.1694ms)
+  ✔ el trabajador asignado la ve recién cuando está APROBADO o EN_PROCESO (0.1996ms)
+  ✔ el administrador siempre la ve (0.1625ms)
+✔ privacidad de la dirección (sanitizeSolicitud) (1.1466ms)
+▶ LoginDto
+  ✔ acepta correo y contraseña válidos (4.1241ms)
+  ✔ rechaza un correo mal escrito (0.8965ms)
+✔ LoginDto (5.9588ms)
+▶ RegistroTrabajadorDto
+  ✔ acepta un registro completo (1.0646ms)
+  ✔ exige CI y antecedentes (0.524ms)
+  ✔ exige al menos una especialidad y una zona (0.3465ms)
+  ✔ rechaza contraseñas de menos de 6 caracteres (0.3117ms)
+✔ RegistroTrabajadorDto (2.5472ms)
+▶ Mi cuenta
+  ✔ teléfono con letras no es válido (0.3383ms)
+  ✔ la nueva contraseña debe tener 6+ caracteres (0.2428ms)
+  ✔ el trabajador debe dejar al menos una especialidad y una zona (0.2662ms)
+✔ Mi cuenta (1.0825ms)
+▶ FiltroEstadisticasDto
+  ✔ acepta filtros válidos (1.3159ms)
+  ✔ rechaza fecha inválida, id negativo y agrupación desconocida (0.2833ms)
+✔ FiltroEstadisticasDto (1.7465ms)
+ℹ tests 36
+ℹ suites 12
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1416.4425

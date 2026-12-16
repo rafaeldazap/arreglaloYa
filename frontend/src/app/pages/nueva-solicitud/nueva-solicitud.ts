@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { DatosService } from '../../services/datos.service';
+import { fechaLocal } from '../../formato';
+import { achicarImagen } from '../../archivos';
 
 @Component({
   selector: 'app-nueva-solicitud',
@@ -23,6 +25,7 @@ export class NuevaSolicitud implements OnInit {
   zona = '';
   direccion = '';
   fecha = '';
+  hoy = fechaLocal(); // no se puede elegir un día que ya pasó
   montoOfrecido: number | null = null;
   fotos = signal<string[]>([]);
   error = signal('');
@@ -45,7 +48,7 @@ export class NuevaSolicitud implements OnInit {
         this.error.set('Puedes subir como máximo 5 fotos.');
         break;
       }
-      achicarFoto(archivo).then((foto) => this.fotos.update((lista) => (lista.length < 5 ? [...lista, foto] : lista)));
+      achicarImagen(archivo).then((foto) => this.fotos.update((lista) => (lista.length < 5 ? [...lista, foto] : lista)));
     }
   }
 
@@ -56,6 +59,10 @@ export class NuevaSolicitud implements OnInit {
   async publicar() {
     if (!this.categoria || !this.descripcion || !this.zona || !this.direccion || !this.fecha) {
       this.error.set('Completa la categoría, la descripción, la zona, la dirección y la fecha.');
+      return;
+    }
+    if (this.fecha < this.hoy) {
+      this.error.set('La fecha del servicio no puede ser anterior a hoy.');
       return;
     }
     if (this.fotos().length === 0) {
@@ -77,26 +84,4 @@ export class NuevaSolicitud implements OnInit {
     if (error) this.error.set(error);
     else this.router.navigate(['/mis-pedidos']);
   }
-}
-
-// Reduce la foto a máximo 800 px y la convierte a JPEG (≈ 50-100 KB) para enviarla al backend
-function achicarFoto(archivo: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const lector = new FileReader();
-    lector.onerror = reject;
-    lector.onload = () => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        const escala = Math.min(1, 800 / Math.max(img.width, img.height));
-        const lienzo = document.createElement('canvas');
-        lienzo.width = Math.round(img.width * escala);
-        lienzo.height = Math.round(img.height * escala);
-        lienzo.getContext('2d')!.drawImage(img, 0, 0, lienzo.width, lienzo.height);
-        resolve(lienzo.toDataURL('image/jpeg', 0.7));
-      };
-      img.src = lector.result as string;
-    };
-    lector.readAsDataURL(archivo);
-  });
 }

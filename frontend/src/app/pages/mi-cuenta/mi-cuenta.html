@@ -1,0 +1,66 @@
+<div class="contenedor angosto">
+  <h1>Mi cuenta</h1>
+
+  @if (cargando()) {
+    <div class="tarjeta">Cargando…</div>
+  } @else {
+    <!-- Datos personales -->
+    <form class="tarjeta seccion" (ngSubmit)="guardarDatos()">
+      <h2>Datos personales</h2>
+      <label for="mc-nombre">Nombre completo</label>
+      <input id="mc-nombre" name="nombre" [(ngModel)]="nombre" maxlength="120" />
+
+      <label for="mc-telefono">Teléfono</label>
+      <input id="mc-telefono" name="telefono" [(ngModel)]="telefono" maxlength="20" placeholder="Ej.: 70712345" />
+
+      <label for="mc-correo">Correo</label>
+      <input id="mc-correo" name="correo" [value]="correo" disabled />
+      <p class="ayuda">El correo identifica tu cuenta y no se puede cambiar.</p>
+
+      @if (errorDatos()) { <p class="error">{{ errorDatos() }}</p> }
+      @if (mensajeDatos()) { <p class="ok">{{ mensajeDatos() }}</p> }
+      <button class="btn" type="submit" [disabled]="guardando()">Guardar datos</button>
+    </form>
+
+    <!-- Especialidades y zonas (solo trabajador) -->
+    @if (esTrabajador()) {
+      <div class="tarjeta seccion">
+        <h2>Especialidades y zonas</h2>
+        <p class="ayuda">Solo verás pedidos de las especialidades y zonas que marques.</p>
+        <label>Especialidades</label>
+        <div class="opciones">
+          @for (c of datos.categorias(); track c) {
+            <label class="opcion">
+              <input type="checkbox" [checked]="especialidades.includes(c)" (change)="marcar(especialidades, c)" /> {{ c }}
+            </label>
+          }
+        </div>
+        <label>Zonas donde atiendes</label>
+        <div class="opciones">
+          @for (z of datos.zonas(); track z) {
+            <label class="opcion">
+              <input type="checkbox" [checked]="zonas.includes(z)" (change)="marcar(zonas, z)" /> {{ z }}
+            </label>
+          }
+        </div>
+        @if (errorServicios()) { <p class="error">{{ errorServicios() }}</p> }
+        @if (mensajeServicios()) { <p class="ok">{{ mensajeServicios() }}</p> }
+        <button class="btn" (click)="guardarServicios()" [disabled]="guardando()">Guardar especialidades y zonas</button>
+      </div>
+    }
+
+    <!-- Contraseña -->
+    <form class="tarjeta seccion" (ngSubmit)="cambiarPassword()">
+      <h2>Cambiar contraseña</h2>
+      <label for="mc-actual">Contraseña actual</label>
+      <input id="mc-actual" name="actual" type="password" [(ngModel)]="passwordActual" autocomplete="current-password" />
+      <label for="mc-nueva">Nueva contraseña</label>
+      <input id="mc-nueva" name="nueva" type="password" [(ngModel)]="passwordNueva" autocomplete="new-password" />
+      <label for="mc-confirmar">Repite la nueva contraseña</label>
+      <input id="mc-confirmar" name="confirmar" type="password" [(ngModel)]="passwordConfirmar" autocomplete="new-password" />
+      @if (errorPassword()) { <p class="error">{{ errorPassword() }}</p> }
+      @if (mensajePassword()) { <p class="ok">{{ mensajePassword() }}</p> }
+      <button class="btn" type="submit" [disabled]="guardando()">Cambiar contraseña</button>
+    </form>
+  }
+</div>

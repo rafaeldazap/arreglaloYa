@@ -1,13 +1,19 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { PerfilTrabajador } from '../../entities/PerfilTrabajador';
 import { Usuario } from '../../entities/Usuario';
 import { HorarioAtencion } from '../../entities/HorarioAtencion';
-import { EstadoCuenta, RolUsuario } from '../../common/enums';
+import { SuspensionTrabajador } from '../../entities/SuspensionTrabajador';
+import { EstadoCuenta, EstadoSolicitud, RolUsuario } from '../../common/enums';
 import { VerificarTrabajadorDto } from './dto/verificar-trabajador.dto';
 import { ConfigurarAgendaQrDto } from './dto/configurar-agenda-qr.dto';
+import { SuspenderTrabajadorDto } from './dto/suspender-trabajador.dto';
+import { LevantarSuspensionDto } from './dto/levantar-suspension.dto';
 import { sanitizeTrabajador } from '../../common/serializers/entity-sanitizer';
+import { ActualizarDocumentosDto } from './dto/actualizar-documentos.dto';
+import { ActualizarServiciosDto } from './dto/actualizar-servicios.dto';
+import { Categoria, SolicitudServicio, Zona } from '../../entities';
 
 function horaAMinutos(hora: string): number {
   const [h, m] = hora.split(':').map((n) => parseInt(n, 10));
@@ -21,6 +27,14 @@ export class TrabajadoresService {
     private readonly perfilRepo: Repository<PerfilTrabajador>,
     @InjectRepository(Usuario)
     private readonly usuarioRepo: Repository<Usuario>,
+    @InjectRepository(SuspensionTrabajador)
+    private readonly suspensionRepo: Repository<SuspensionTrabajador>,
+    @InjectRepository(Categoria)
+    private readonly categoriaRepo: Repository<Categoria>,
+    @InjectRepository(Zona)
+    private readonly zonaRepo: Repository<Zona>,
+    @InjectRepository(SolicitudServicio)
+    private readonly solicitudRepo: Repository<SolicitudServicio>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -122,6 +136,24 @@ export class TrabajadoresService {
       );
     }
 
+    if (dto.aprobar) {
+      // No se puede aprobar a alguien que no presentó los documentos obligatorios
+      if (!perfil.urlCi || !perfil.urlAntecedentes) {
+        throw new BadRequestException(
+          'No se puede aprobar: el trabajador no presentó el carnet de identidad y el certificado de antecedentes',
+        );
+      }
+      perfil.observacionVerificacion = null;
+    } else {
+      // Al observar, el motivo es obligatorio porque el trabajador lo verá en su panel
+      const motivo = dto.motivo?.trim();
+      if (!motivo) {
+        throw new BadRequestException('Indica el motivo de la observación para que el trabajador pueda corregirlo');
+      }
+      perfil.observacionVerificacion = motivo;
+    }
+    await this.perfilRepo.save(perfil);
+
     usuario.estadoCuenta = dto.aprobar ? EstadoCuenta.ACTIVO : EstadoCuenta.REVISION;
     await this.usuarioRepo.save(usuario);
 
@@ -134,6 +166,103 @@ export class TrabajadoresService {
         ? 'Trabajador verificado y activado exitosamente'
         : `Verificación observada/rechazada: ${dto.motivo || 'Documentación insuficiente'}`,
     };
+  }
+
+  // ---------- Documentos de verificación ----------
+
+  // ADMIN: ve los archivos de un trabajador (se piden aparte para no cargarlos en cada listado)
+  async documentos(idPerfil: number) {
+    const perfil = await this.perfilRepo.findOne({ where: { idPerfil }, relations: ['usuario'] });
+    if (!perfil) throw new NotFoundException(`Perfil de trabajador no encontrado con ID: ${idPerfil}`);
+    return {
+      idPerfil,
+      nombreCompleto: perfil.usuario.nombreCompleto,
+      ci: perfil.urlCi ?? null,
+      antecedentes: perfil.urlAntecedentes ?? null,
+      experiencia: perfil.urlExperiencia ?? null,
+    };
+  }
+
+  // TRABAJADOR: estado de su verificación (sin devolver los archivos)
+  async miVerificacion(usuario: Usuario) {
+    const perfil = await this.perfilDe(usuario);
+    return {
+      estadoCuenta: usuario.estadoCuenta,
+      observacion: perfil.observacionVerificacion ?? null,
+      documentos: {
+        ci: !!perfil.urlCi,
+        antecedentes: !!perfil.urlAntecedentes,
+        experiencia: !!perfil.urlExperiencia,
+      },
+    };
+  }
+
+  // TRABAJADOR: vuelve a subir documentos mientras su cuenta está en revisión
+  async actualizarDocumentos(usuario: Usuario, dto: ActualizarDocumentosDto) {
+    if (usuario.estadoCuenta !== EstadoCuenta.REVISION) {
+      throw new BadRequestException('Solo puedes cambiar tus documentos mientras tu cuenta está en revisión');
+    }
+    if (!dto.urlCi && !dto.urlAntecedentes && !dto.urlExperiencia) {
+      throw new BadRequestException('Sube al menos un documento');
+    }
+    const perfil = await this.perfilDe(usuario);
+    if (dto.urlCi) perfil.urlCi = dto.urlCi;
+    if (dto.urlAntecedentes) perfil.urlAntecedentes = dto.urlAntecedentes;
+    if (dto.urlExperiencia) perfil.urlExperiencia = dto.urlExperiencia;
+    // La observación anterior queda atendida; el administrador revisa de nuevo
+    perfil.observacionVerificacion = null;
+    await this.perfilRepo.save(perfil);
+    return { mensaje: 'Documentos actualizados. El administrador los revisará nuevamente.' };
+  }
+
+  // TRABAJADOR: cambia sus especialidades y zonas
+  async actualizarServicios(usuario: Usuario, dto: ActualizarServiciosDto) {
+    const categoriasIds = [...new Set(dto.categoriasIds)];
+    const zonasIds = [...new Set(dto.zonasIds)];
+    const categorias = await this.categoriaRepo.findBy({ idCategoria: In(categoriasIds), activa: true });
+    const zonas = await this.zonaRepo.findBy({ idZona: In(zonasIds), activa: true });
+    if (categorias.length !== categoriasIds.length) {
+      throw new BadRequestException('Alguna especialidad no existe o está desactivada');
+    }
+    if (zonas.length !== zonasIds.length) throw new BadRequestException('Alguna zona no existe o está desactivada');
+
+    const perfil = await this.perfilRepo.findOne({
+      where: { usuario: { idUsuario: usuario.idUsuario } },
+      relations: ['categorias', 'zonas'],
+    });
+    if (!perfil) throw new NotFoundException('No tienes un perfil de trabajador');
+
+    // Regla: no puede dejar una especialidad o zona en la que tiene trabajos aprobados o en proceso
+    const enCurso = await this.solicitudRepo.find({
+      where: {
+        trabajador: { idPerfil: perfil.idPerfil },
+        estado: In([EstadoSolicitud.APROBADO, EstadoSolicitud.EN_PROCESO]),
+      },
+      relations: ['categoria', 'zona'],
+    });
+    const conflicto = enCurso.find(
+      (s) => !categoriasIds.includes(s.categoria.idCategoria) || !zonasIds.includes(s.zona.idZona),
+    );
+    if (conflicto) {
+      throw new BadRequestException(
+        `No puedes quitar ${conflicto.categoria.nombre} / ${conflicto.zona.nombre}: tienes un trabajo en curso ahí (solicitud #${conflicto.idSolicitud})`,
+      );
+    }
+
+    perfil.categorias = categorias;
+    perfil.zonas = zonas;
+    await this.perfilRepo.save(perfil);
+    return {
+      mensaje: 'Especialidades y zonas actualizadas',
+      categorias: categorias.map((c) => c.nombre),
+      zonas: zonas.map((z) => z.nombre),
+    };
+  }
+
+  private async perfilDe(usuario: Usuario) {
+    const perfil = await this.perfilRepo.findOne({ where: { usuario: { idUsuario: usuario.idUsuario } } });
+    if (!perfil) throw new NotFoundException('No tienes un perfil de trabajador');
+    return perfil;
   }
 
   // CU-07: Configurar margen de error, QR y horarios (Solo TRABAJADOR)
@@ -198,5 +327,184 @@ export class TrabajadoresService {
       includeContact: true,
       includeQr: true,
     });
+  }
+
+  // RF-17: Suspender temporalmente a un trabajador (Solo ADMIN)
+  async suspender(idPerfil: number, dto: SuspenderTrabajadorDto, admin: Usuario) {
+    const perfil = await this.perfilRepo.findOne({
+      where: { idPerfil },
+      relations: ['usuario'],
+    });
+
+    if (!perfil) {
+      throw new NotFoundException(`Perfil de trabajador no encontrado con ID: ${idPerfil}`);
+    }
+
+    const usuario = perfil.usuario;
+    if (usuario.rol !== RolUsuario.TRABAJADOR) {
+      throw new BadRequestException('El usuario no corresponde a un perfil de trabajador');
+    }
+
+    if (usuario.estadoCuenta === EstadoCuenta.BLOQUEADO_PERMANENTE) {
+      throw new BadRequestException('La cuenta se encuentra bloqueada permanentemente y no puede modificarse.');
+    }
+
+    const inicio = dto.fechaInicio ? new Date(dto.fechaInicio) : new Date();
+    let fin: Date;
+
+    if (dto.fechaFin) {
+      fin = new Date(dto.fechaFin);
+    } else {
+      const dias = dto.dias && dto.dias > 0 ? dto.dias : 7;
+      fin = new Date(inicio.getTime() + dias * 24 * 60 * 60 * 1000);
+    }
+
+    if (fin.getTime() <= inicio.getTime()) {
+      throw new BadRequestException('La fecha de fin de la suspensión debe ser posterior a la fecha de inicio');
+    }
+
+    const duracionDias = Math.max(1, Math.ceil((fin.getTime() - inicio.getTime()) / (1000 * 60 * 60 * 24)));
+
+    // Desactivar suspensiones activas previas
+    await this.suspensionRepo.update(
+      { trabajador: { idPerfil: perfil.idPerfil }, activa: true },
+      { activa: false, observacionLevantamiento: 'Superada por nueva suspensión aplicada por administración' },
+    );
+
+    // Crear registro en el historial de suspensiones
+    const suspension = this.suspensionRepo.create({
+      trabajador: perfil,
+      motivo: dto.motivo,
+      fechaInicio: inicio,
+      fechaFin: fin,
+      dias: duracionDias,
+      activa: true,
+      creadoPor: admin,
+    });
+
+    await this.suspensionRepo.save(suspension);
+
+    // Actualizar estado y fecha en usuario
+    usuario.estadoCuenta = EstadoCuenta.SUSPENDIDO;
+    usuario.suspendidoHasta = fin;
+    await this.usuarioRepo.save(usuario);
+
+    return {
+      mensaje: `Trabajador suspendido temporalmente por ${duracionDias} día(s).`,
+      idSuspension: suspension.idSuspension,
+      idPerfil,
+      idUsuario: usuario.idUsuario,
+      nombreTrabajador: usuario.nombreCompleto,
+      estadoCuenta: usuario.estadoCuenta,
+      motivo: suspension.motivo,
+      fechaInicio: suspension.fechaInicio,
+      fechaFin: suspension.fechaFin,
+      dias: duracionDias,
+      suspendidoPor: admin.nombreCompleto,
+    };
+  }
+
+  // RF-17: Consultar historial de suspensiones (ADMIN o el propio TRABAJADOR)
+  async consultarSuspensiones(idPerfil: number, usuarioActual: Usuario) {
+    const perfil = await this.perfilRepo.findOne({
+      where: { idPerfil },
+      relations: ['usuario'],
+    });
+
+    if (!perfil) {
+      throw new NotFoundException(`Perfil de trabajador no encontrado con ID: ${idPerfil}`);
+    }
+
+    // Permisos: Solo ADMIN o el mismo trabajador dueño de su perfil
+    if (
+      usuarioActual.rol !== RolUsuario.ADMIN &&
+      usuarioActual.idUsuario !== perfil.usuario.idUsuario
+    ) {
+      throw new ForbiddenException('No tiene permisos para consultar el historial de suspensiones de este trabajador');
+    }
+
+    const ahora = new Date();
+    // Auto-restaurar si el periodo de suspensión venció
+    if (perfil.usuario.estadoCuenta === EstadoCuenta.SUSPENDIDO && perfil.usuario.suspendidoHasta) {
+      if (ahora > new Date(perfil.usuario.suspendidoHasta)) {
+        perfil.usuario.estadoCuenta = EstadoCuenta.ACTIVO;
+        perfil.usuario.suspendidoHasta = null;
+        await this.usuarioRepo.save(perfil.usuario);
+        await this.suspensionRepo.update(
+          { trabajador: { idPerfil }, activa: true },
+          { activa: false },
+        );
+      }
+    }
+
+    const suspensiones = await this.suspensionRepo.find({
+      where: { trabajador: { idPerfil } },
+      relations: ['creadoPor', 'levantadoPor'],
+      order: { fechaCreacion: 'DESC' },
+    });
+
+    return {
+      idPerfil,
+      nombreTrabajador: perfil.usuario.nombreCompleto,
+      estadoCuentaActual: perfil.usuario.estadoCuenta,
+      suspendidoHasta: perfil.usuario.suspendidoHasta,
+      totalSuspensiones: suspensiones.length,
+      historial: suspensiones.map((s) => {
+        const esVigente = s.activa && ahora >= new Date(s.fechaInicio) && ahora <= new Date(s.fechaFin);
+        return {
+          idSuspension: s.idSuspension,
+          motivo: s.motivo,
+          fechaInicio: s.fechaInicio,
+          fechaFin: s.fechaFin,
+          dias: s.dias,
+          activa: s.activa,
+          esVigente,
+          fechaCreacion: s.fechaCreacion,
+          creadoPor: s.creadoPor ? s.creadoPor.nombreCompleto : 'Administración',
+          fechaLevantamiento: s.fechaLevantamiento,
+          observacionLevantamiento: s.observacionLevantamiento,
+          levantadoPor: s.levantadoPor ? s.levantadoPor.nombreCompleto : null,
+        };
+      }),
+    };
+  }
+
+  // RF-17: Levantar suspensión anticipadamente (Solo ADMIN)
+  async levantarSuspension(idPerfil: number, dto: LevantarSuspensionDto, admin: Usuario) {
+    const perfil = await this.perfilRepo.findOne({
+      where: { idPerfil },
+      relations: ['usuario'],
+    });
+
+    if (!perfil) {
+      throw new NotFoundException(`Perfil de trabajador no encontrado con ID: ${idPerfil}`);
+    }
+
+    const usuario = perfil.usuario;
+    if (usuario.estadoCuenta === EstadoCuenta.BLOQUEADO_PERMANENTE) {
+      throw new BadRequestException('La cuenta está bloqueada permanentemente y no puede ser reactivada.');
+    }
+
+    await this.suspensionRepo.update(
+      { trabajador: { idPerfil }, activa: true },
+      {
+        activa: false,
+        fechaLevantamiento: new Date(),
+        observacionLevantamiento: dto.motivo || 'Suspensión levantada manualmente por el administrador.',
+        levantadoPor: admin,
+      },
+    );
+
+    usuario.estadoCuenta = EstadoCuenta.ACTIVO;
+    usuario.suspendidoHasta = null;
+    await this.usuarioRepo.save(usuario);
+
+    return {
+      mensaje: 'Suspensión levantada con éxito. El trabajador se encuentra ACTIVO nuevamente.',
+      idPerfil,
+      idUsuario: usuario.idUsuario,
+      nombreTrabajador: usuario.nombreCompleto,
+      estadoCuenta: usuario.estadoCuenta,
+    };
   }
 }

@@ -12,6 +12,7 @@ import { Usuario } from './Usuario';
 import { Categoria } from './Categoria';
 import { Zona } from './Zona';
 import { HorarioAtencion } from './HorarioAtencion';
+import { SuspensionTrabajador } from './SuspensionTrabajador';
 
 @Entity('perfil_trabajador')
 export class PerfilTrabajador {
@@ -25,14 +26,18 @@ export class PerfilTrabajador {
   @Column({ name: 'ci_numero', length: 20, unique: true })
   ciNumero: string;
 
-  @Column({ name: 'url_ci', length: 255, nullable: true })
+  @Column({ name: 'url_ci', type: 'text', nullable: true })
   urlCi: string;
 
-  @Column({ name: 'url_antecedentes', length: 255, nullable: true })
+  @Column({ name: 'url_antecedentes', type: 'text', nullable: true })
   urlAntecedentes: string;
 
-  @Column({ name: 'url_experiencia', length: 255, nullable: true })
+  @Column({ name: 'url_experiencia', type: 'text', nullable: true })
   urlExperiencia: string;
+
+  // Motivo por el que el administrador observó (rechazó) los documentos; se borra al aprobar
+  @Column({ name: 'observacion_verificacion', type: 'text', nullable: true })
+  observacionVerificacion: string | null;
 
   @Column({ name: 'margen_error_min', type: 'int', default: 0 })
   margenErrorMin: number;
@@ -70,4 +75,7 @@ export class PerfilTrabajador {
 
   @OneToMany(() => HorarioAtencion, (horario) => horario.perfilTrabajador)
   horarios: HorarioAtencion[];
+
+  @OneToMany(() => SuspensionTrabajador, (suspension) => suspension.trabajador)
+  suspensiones: SuspensionTrabajador[];
 }

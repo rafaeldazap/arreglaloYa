@@ -19,12 +19,15 @@ export class RegistrarPagoDto {
   @Min(1)
   idSolicitud: number;
 
+  
   @ApiPropertyOptional({
-  example: 'PARCIAL',
-  description: 'Tipo de pago parcial',
-})
-@IsOptional()
-tipo?: string;
+    enum: TipoPago,
+    example: TipoPago.PARCIAL,
+    description: 'Tipo de pago',
+  })
+  @IsOptional()
+  @IsEnum(TipoPago, { message: 'El tipo de pago no es válido' })
+  tipo?: TipoPago;
 
   @ApiProperty({ enum: MedioPago, example: MedioPago.QR_TRABAJADOR })
   @IsNotEmpty({ message: 'El medio de pago es obligatorio' })

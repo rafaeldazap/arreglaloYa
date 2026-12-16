@@ -17,9 +17,10 @@ CREATE TABLE perfil_trabajador (
     id_perfil SERIAL PRIMARY KEY,
     id_usuario INTEGER NOT NULL UNIQUE REFERENCES usuario(id_usuario),
     ci_numero VARCHAR(20) NOT NULL UNIQUE,
-    url_ci VARCHAR(255),
-    url_antecedentes VARCHAR(255),
-    url_experiencia VARCHAR(255),
+    url_ci TEXT,
+    url_antecedentes TEXT,
+    url_experiencia TEXT,
+    observacion_verificacion TEXT,
     margen_error_min INTEGER NOT NULL DEFAULT 0 CHECK (margen_error_min >= 0),
     qr_imagen_url VARCHAR(255),
     qr_vigencia_min INTEGER CHECK (qr_vigencia_min > 0),
@@ -77,6 +78,10 @@ CREATE TABLE solicitud_servicio (
     fecha_inicio_agendada TIMESTAMPTZ,
     fecha_fin_estimada TIMESTAMPTZ
 );
+
+-- Índices para el panel de estadísticas (filtros por fecha y estado)
+CREATE INDEX idx_solicitud_fecha_creacion ON solicitud_servicio (fecha_creacion);
+CREATE INDEX idx_solicitud_estado ON solicitud_servicio (estado);
 
 CREATE TABLE foto_solicitud (
     id_foto SERIAL PRIMARY KEY,
@@ -144,6 +149,38 @@ CREATE TABLE historial_estado (
     estado_nuevo VARCHAR(25) NOT NULL,
     descripcion VARCHAR(255),
     fecha_hora TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE suspension_trabajador (
+    id_suspension SERIAL PRIMARY KEY,
+    id_perfil INTEGER NOT NULL REFERENCES perfil_trabajador(id_perfil) ON DELETE CASCADE,
+    motivo TEXT NOT NULL,
+    fecha_inicio TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    fecha_fin TIMESTAMPTZ NOT NULL,
+    dias INTEGER NOT NULL DEFAULT 1,
+    activa BOOLEAN NOT NULL DEFAULT TRUE,
+    id_admin INTEGER REFERENCES usuario(id_usuario),
+    fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    fecha_levantamiento TIMESTAMPTZ,
+    observacion_levantamiento TEXT,
+    id_admin_levantamiento INTEGER REFERENCES usuario(id_usuario)
+);
+
+CREATE TABLE cancelacion_solicitud (
+    id_cancelacion SERIAL PRIMARY KEY,
+    id_solicitud INTEGER NOT NULL UNIQUE REFERENCES solicitud_servicio(id_solicitud) ON DELETE CASCADE,
+    id_usuario INTEGER NOT NULL REFERENCES usuario(id_usuario),
+    motivo VARCHAR(30) NOT NULL
+        CHECK (motivo IN ('CAMBIO_DE_PLANES', 'ENCONTRE_OTRO_TRABAJADOR', 'PRECIO_ELEVADO', 'PROBLEMA_RESUELTO', 'DEMORA_DEL_TRABAJADOR', 'OTRO')),
+    detalle TEXT,
+    estado_al_cancelar VARCHAR(25) NOT NULL
+        CHECK (estado_al_cancelar IN ('PENDIENTE', 'BAJO_REVISION', 'APROBADO')),
+    horas_anticipacion NUMERIC(10,2),
+    monto_anticipo NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (monto_anticipo >= 0),
+    porcentaje_penalizacion NUMERIC(5,2) NOT NULL DEFAULT 0 CHECK (porcentaje_penalizacion BETWEEN 0 AND 100),
+    monto_penalizacion NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (monto_penalizacion >= 0),
+    monto_reembolso NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (monto_reembolso >= 0),
+    fecha_cancelacion TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Datos iniciales

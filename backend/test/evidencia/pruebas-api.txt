@@ -1,0 +1,51 @@
+▶ Autenticación
+  ✔ CP-01 inicio de sesión válido devuelve un token y el rol (82.4558ms)
+  ✔ CP-02 contraseña incorrecta: acceso denegado (401) (81.7719ms)
+  ✔ CP-03 ruta protegida sin token: 401 (2.7987ms)
+  ✔ CP-04 token alterado: 401 (3.2224ms)
+  ✔ CP-05 registro con un correo que ya existe: 400 (3.7094ms)
+  ✔ CP-06 registro de trabajador sin documentos obligatorios: 400 (3.2638ms)
+✔ Autenticación (461.1385ms)
+▶ Autorización por roles
+  ✔ CP-07 un cliente no puede ver las estadísticas del admin: 403 (4.2261ms)
+  ✔ CP-08 un trabajador no puede publicar solicitudes: 403 (3.104ms)
+  ✔ CP-09 un cliente no puede aprobar trabajadores: 403 (3.0004ms)
+✔ Autorización por roles (10.7363ms)
+▶ Estadísticas del administrador
+  ✔ CP-10 devuelve resumen, categorías, zonas y evolución (10.165ms)
+  ✔ CP-11 rango de fechas al revés: 400 (3.9629ms)
+  ✔ CP-12 categoría inexistente: 404 (3.7214ms)
+✔ Estadísticas del administrador (18.1319ms)
+▶ Verificación de trabajadores
+  ✔ CP-13 registro de trabajador con documentos queda EN REVISIÓN (108.5036ms)
+  ✔ CP-14 observar sin motivo: 400 (5.7838ms)
+  ✔ CP-15 el admin puede ver los documentos y aprobar (14.7583ms)
+✔ Verificación de trabajadores (129.3348ms)
+▶ Proceso completo de un servicio
+  ✔ CP-16 no se puede publicar una solicitud con fecha pasada: 400 (5.96ms)
+  ✔ CP-17 el cliente publica una solicitud (16.397ms)
+  ✔ CP-18 el trabajador no ve la dirección mientras cotiza (173.4499ms)
+  ✔ CP-19 cotizar con una fecha pasada: 400 (15.0543ms)
+  ✔ CP-20 el trabajador envía una cotización (28.1199ms)
+  ✔ CP-21 el cliente acepta y paga el 25% de anticipo (monto incorrecto: 400) (51.0422ms)
+  ✔ CP-22 con el anticipo pagado, el trabajador ve la dirección, inicia y termina (39.1035ms)
+  ✔ CP-23 doble firma: el cliente paga el saldo y el trabajador confirma: FINALIZADO (44.3129ms)
+  ✔ CP-24 el cliente califica una sola vez (26.9452ms)
+✔ Proceso completo de un servicio (401.0497ms)
+▶ Cancelación de solicitudes
+  ✔ CP-25 previsualizar una solicitud PENDIENTE: se puede, 0% y no la modifica (12.0719ms)
+  ✔ CP-26 motivo OTRO sin detalle: 400 (2.8715ms)
+  ✔ CP-27 motivo que no existe: 400 (2.5139ms)
+  ✔ CP-28 otro usuario no puede cancelar una solicitud ajena: 403 (12.5078ms)
+  ✔ CP-29 cancelación exitosa: queda CANCELADO y el registro se puede consultar (32.9467ms)
+  ✔ CP-30 cancelar dos veces la misma solicitud: 409 (9.5408ms)
+  ✔ CP-31 una solicitud EN_PROCESO no se puede cancelar: 400 (135.8179ms)
+✔ Cancelación de solicitudes (219.6943ms)
+ℹ tests 31
+ℹ suites 6
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1379.287

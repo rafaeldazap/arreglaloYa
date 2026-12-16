@@ -9,7 +9,7 @@
     <button [class.activa]="pestana() === 'reclamos'" (click)="pestana.set('reclamos')">Reclamos
       @if (reclamosAbiertos().length) { <span class="contador">{{ reclamosAbiertos().length }}</span> }
     </button>
-    <button [class.activa]="pestana() === 'reportes'" (click)="pestana.set('reportes')">Reportes</button>
+    <button [class.activa]="pestana() === 'estadisticas'" (click)="pestana.set('estadisticas')">Estadísticas</button>
   </div>
 
   @switch (pestana()) {
@@ -24,7 +24,20 @@
               <p class="ayuda">CI {{ t.ci }} · {{ t.correo }}</p>
               <p>{{ t.experiencia }}</p>
               <p>@for (e of t.especialidades; track e) { <span class="etiqueta">{{ e }}</span> } · {{ t.zonas.join(', ') }}</p>
-              <p class="docs">Documentos: @for (d of t.documentos; track d) { <span class="doc">📄 {{ d }}</span> }</p>
+              <p class="docs">
+                Documentos:
+                @for (d of t.documentos; track d) {
+                  <button class="doc" (click)="datos.verDocumento(t.id, d)" title="Abrir en una pestaña nueva">📄 {{ d }}</button>
+                } @empty {
+                  <span class="falta">No presentó documentos</span>
+                }
+                @if (t.documentos.length && (!t.documentos.includes('CI') || !t.documentos.includes('Antecedentes'))) {
+                  <span class="falta">Falta un documento obligatorio</span>
+                }
+              </p>
+              @if (t.motivoRechazo) {
+                <p class="observado">Observado: {{ t.motivoRechazo }}</p>
+              }
             </div>
             <span class="estado REVISION">En revisión</span>
           </div>
@@ -49,7 +62,7 @@
       <h2 class="subtitulo">Todos los trabajadores</h2>
       <div class="tabla-scroll">
         <table>
-          <thead><tr><th>Nombre</th><th>Especialidades</th><th>Zonas</th><th>Calificación</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Nombre</th><th>Especialidades</th><th>Zonas</th><th>Calificación</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody>
             @for (t of datos.trabajadores(); track t.id) {
               <tr>
@@ -57,12 +70,98 @@
                 <td>{{ t.especialidades.join(', ') }}</td>
                 <td>{{ t.zonas.join(', ') }}</td>
                 <td>{{ t.promedio || '—' }}</td>
-                <td><span [class]="'estado ' + t.estado">{{ t.estado === 'REVISION' ? 'En revisión' : t.estado === 'ACTIVO' ? 'Activo' : t.estado === 'SUSPENDIDO' ? 'Suspendido' : 'Bloqueado' }}</span></td>
+                <td>
+                  <span [class]="'estado ' + t.estado">{{ t.estado === 'REVISION' ? 'En revisión' : t.estado === 'ACTIVO' ? 'Activo' : t.estado === 'SUSPENDIDO' ? 'Suspendido' : 'Bloqueado' }}</span>
+                  @if (t.estado === 'SUSPENDIDO' && t.suspendidoHasta) {
+                    <div class="texto-suspendido">Hasta: {{ fechaHora(t.suspendidoHasta) }}</div>
+                  }
+                </td>
+                <td>
+                  <div class="acciones-tabla">
+                    @if (t.estado === 'ACTIVO') {
+                      <button class="btn btn-peligro chico" (click)="abrirSuspender(t)">Suspender</button>
+                    }
+                    @if (t.estado === 'SUSPENDIDO') {
+                      <button class="btn btn-exito chico" (click)="levantarSuspension(t)">Reactivar</button>
+                    }
+                    <button class="btn btn-gris chico" (click)="abrirHistorial(t)">Historial</button>
+                  </div>
+                </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+
+      @if (suspendiendo()) {
+        <div class="modal-fondo">
+          <div class="modal-caja">
+            <h3>Suspender a {{ suspendiendo()?.nombre }}</h3>
+            <p class="ayuda">Establece el motivo y el periodo de suspensión temporal. Durante este tiempo el trabajador no podrá enviar cotizaciones.</p>
+            
+            @if (errorSuspension()) {
+              <p class="error">{{ errorSuspension() }}</p>
+            }
+
+            <label for="motivo-suspension">Motivo de la suspensión *</label>
+            <textarea id="motivo-suspension" [(ngModel)]="motivoSuspension" rows="3" placeholder="Ej.: Incumplimiento de acuerdos o inasistencia reiterada."></textarea>
+
+            <label for="dias-suspension">Días de suspensión *</label>
+            <input id="dias-suspension" type="number" min="1" max="365" [(ngModel)]="diasSuspension" />
+
+            <div class="modal-botones">
+              <button class="btn btn-peligro" (click)="confirmarSuspender()">Aplicar Suspensión</button>
+              <button class="btn btn-gris" (click)="cancelarSuspender()">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (viendoHistorial()) {
+        <div class="modal-fondo">
+          <div class="modal-caja modal-ancho">
+            <div class="fila-titulo">
+              <h3>Historial de Suspensiones: {{ viendoHistorial()?.nombre }}</h3>
+              <button class="btn-cerrar" (click)="cerrarHistorial()">✕</button>
+            </div>
+
+            @if (cargandoHistorial()) {
+              <p class="ayuda">Cargando historial...</p>
+            } @else {
+              @for (s of historialSuspensiones(); track s.idSuspension) {
+                <div class="item-historial" [class.vigente]="s.esVigente">
+                  <div class="item-historial-cabecera">
+                    <span class="etiqueta-vigente" [class.activa]="s.esVigente">
+                      {{ s.esVigente ? 'SUSPENSIÓN VIGENTE' : s.activa ? 'Activa' : 'Finalizada / Levantada' }}
+                    </span>
+                    <span class="fecha-historial">{{ fechaHora(s.fechaCreacion) }}</span>
+                  </div>
+                  <p><strong>Motivo:</strong> {{ s.motivo }}</p>
+                  <p><strong>Periodo:</strong> Desde {{ fechaHora(s.fechaInicio) }} hasta {{ fechaHora(s.fechaFin) }} ({{ s.dias }} días)</p>
+                  <p class="ayuda">Aplicado por: {{ s.creadoPor || 'Administración' }}</p>
+                  @if (s.fechaLevantamiento) {
+                    <p class="texto-levantado">
+                      <strong>Levantada el:</strong> {{ fechaHora(s.fechaLevantamiento) }}
+                      @if (s.observacionLevantamiento) {
+                        — {{ s.observacionLevantamiento }}
+                      }
+                      @if (s.levantadoPor) {
+                        (por {{ s.levantadoPor }})
+                      }
+                    </p>
+                  }
+                </div>
+              } @empty {
+                <p class="ayuda">Este trabajador no tiene suspensiones registradas en su historial.</p>
+              }
+            }
+
+            <div class="modal-botones">
+              <button class="btn btn-gris" (click)="cerrarHistorial()">Cerrar</button>
+            </div>
+          </div>
+        </div>
+      }
     }
 
     @case ('catalogos') {
@@ -126,8 +225,11 @@
       }
     }
 
-    @case ('reportes') {
-      @if (datos.reportes(); as r) {
+    @case ('estadisticas') {
+      @if (!datos.esDemo) {
+        <!-- Panel de estadísticas calculado en el backend (GET /api/v1/estadisticas/admin) -->
+        <app-estadisticas-admin />
+      } @else if (datos.reportes(); as r) {
         <div class="resumen">
           <div class="tarjeta dato"><span>Pedidos totales</span><b>{{ r.totalPedidos }}</b></div>
           <div class="tarjeta dato"><span>Finalizados</span><b>{{ r.finalizados }}</b></div>

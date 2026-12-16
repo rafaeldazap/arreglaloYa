@@ -12,6 +12,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { EsDocumento } from '../../../common/validators/documento.validator';
 
 export class LoginDto {
   @ApiProperty({ example: 'carlos@gmail.com' })
@@ -81,31 +82,19 @@ export class RegistroTrabajadorDto {
   @MaxLength(20)
   ciNumero: string;
 
-  @ApiPropertyOptional({ example: 'https://miservidor.com/ci_mario.jpg' })
-  @IsOptional()
-  @IsUrl(
-    { protocols: ['http', 'https'], require_protocol: true, require_tld: false },
-    { message: 'urlCi debe ser una URL válida http o https' },
-  )
-  @MaxLength(255)
-  urlCi?: string;
+  @ApiProperty({ description: 'Foto o PDF del carnet de identidad (data:image/...;base64 o URL)' })
+  @IsNotEmpty({ message: 'La foto del carnet de identidad es obligatoria' })
+  @EsDocumento('urlCi')
+  urlCi: string;
 
-  @ApiPropertyOptional({ example: 'https://miservidor.com/antecedentes.pdf' })
-  @IsOptional()
-  @IsUrl(
-    { protocols: ['http', 'https'], require_protocol: true, require_tld: false },
-    { message: 'urlAntecedentes debe ser una URL válida http o https' },
-  )
-  @MaxLength(255)
-  urlAntecedentes?: string;
+  @ApiProperty({ description: 'Certificado de antecedentes (imagen o PDF en base64, o URL)' })
+  @IsNotEmpty({ message: 'El certificado de antecedentes es obligatorio' })
+  @EsDocumento('urlAntecedentes')
+  urlAntecedentes: string;
 
-  @ApiPropertyOptional({ example: 'https://miservidor.com/curriculum.pdf' })
+  @ApiPropertyOptional({ description: 'Respaldo de experiencia (opcional): imagen o PDF en base64, o URL' })
   @IsOptional()
-  @IsUrl(
-    { protocols: ['http', 'https'], require_protocol: true, require_tld: false },
-    { message: 'urlExperiencia debe ser una URL válida http o https' },
-  )
-  @MaxLength(255)
+  @EsDocumento('urlExperiencia')
   urlExperiencia?: string;
 
   @ApiProperty({ example: [1, 2], type: [Number] })
