@@ -34,6 +34,7 @@ export function sanitizeTrabajador(
       ? { telefono: t.usuario.telefono, correo: t.usuario.correo }
       : {}),
     margenErrorMin: t.margenErrorMin,
+    tarifaHora: t.tarifaHora ?? null,
     ...(includeQr ? { qrImagenUrl: t.qrImagenUrl, qrVigenciaMin: t.qrVigenciaMin } : {}),
     ...(includeAdminDocs
       ? {

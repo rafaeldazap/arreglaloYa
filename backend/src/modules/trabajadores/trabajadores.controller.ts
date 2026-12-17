@@ -24,6 +24,7 @@ import { RolUsuario } from '../../common/enums';
 import { Usuario } from '../../entities/Usuario';
 import { ActualizarDocumentosDto } from './dto/actualizar-documentos.dto';
 import { ActualizarServiciosDto } from './dto/actualizar-servicios.dto';
+import { ActualizarTarifaDto, CalcularPresupuestoQueryDto } from './dto/presupuesto.dto';
 
 @ApiTags('Trabajadores')
 @Controller('trabajadores')
@@ -54,6 +55,12 @@ export class TrabajadoresController {
   @ApiOperation({ summary: 'Obtener el detalle público de un trabajador por ID (Sin documentos ni contacto privado)' })
   obtenerPorId(@Param('id', ParseIntPipe) id: number) {
     return this.trabajadoresService.obtenerPorId(id);
+  }
+
+  @Get(':id/presupuesto')
+  @ApiOperation({ summary: 'Calculadora de presupuesto: precio por hora del trabajador x horas estimadas (Público)' })
+  calcularPresupuesto(@Param('id', ParseIntPipe) id: number, @Query() query: CalcularPresupuestoQueryDto) {
+    return this.trabajadoresService.calcularPresupuesto(id, query.horas);
   }
 
   @Get(':id/admin-auditoria')
@@ -111,6 +118,15 @@ export class TrabajadoresController {
   @ApiOperation({ summary: 'Cambiar mis especialidades y zonas de atención' })
   actualizarServicios(@CurrentUser() usuario: Usuario, @Body() dto: ActualizarServiciosDto) {
     return this.trabajadoresService.actualizarServicios(usuario, dto);
+  }
+
+  @Patch('mi-perfil/tarifa')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.TRABAJADOR)
+  @ApiOperation({ summary: 'Registrar o cambiar mi precio por hora (Solo TRABAJADOR)' })
+  actualizarTarifa(@CurrentUser() usuario: Usuario, @Body() dto: ActualizarTarifaDto) {
+    return this.trabajadoresService.actualizarTarifa(usuario, dto.tarifaHora);
   }
 
   @Patch('mi-perfil/agenda-qr')

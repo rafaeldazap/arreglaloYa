@@ -11,6 +11,7 @@ import { ConfigurarAgendaQrDto } from './dto/configurar-agenda-qr.dto';
 import { SuspenderTrabajadorDto } from './dto/suspender-trabajador.dto';
 import { LevantarSuspensionDto } from './dto/levantar-suspension.dto';
 import { sanitizeTrabajador } from '../../common/serializers/entity-sanitizer';
+import { calcularPresupuesto, validarTarifa } from '../../common/utils/presupuesto';
 import { ActualizarDocumentosDto } from './dto/actualizar-documentos.dto';
 import { ActualizarServiciosDto } from './dto/actualizar-servicios.dto';
 import { Categoria, SolicitudServicio, Zona } from '../../entities';
@@ -257,6 +258,39 @@ export class TrabajadoresService {
       categorias: categorias.map((c) => c.nombre),
       zonas: zonas.map((z) => z.nombre),
     };
+  }
+
+  // Calculadora de presupuesto: precio por hora del trabajador x horas estimadas
+  async calcularPresupuesto(idPerfil: number, horas: number) {
+    const perfil = await this.perfilRepo.findOne({
+      where: { idPerfil, usuario: { estadoCuenta: EstadoCuenta.ACTIVO } },
+      relations: ['usuario'],
+    });
+    if (!perfil) throw new NotFoundException(`Trabajador activo no encontrado con ID: ${idPerfil}`);
+    if (perfil.tarifaHora === null) {
+      throw new BadRequestException(
+        'Este trabajador todavía no registró su precio por hora; publica tu pedido para recibir su cotización',
+      );
+    }
+    try {
+      return {
+        idPerfil,
+        trabajador: perfil.usuario.nombreCompleto,
+        ...calcularPresupuesto(perfil.tarifaHora, horas),
+      };
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
+  }
+
+  // TRABAJADOR: registra o cambia su precio por hora
+  async actualizarTarifa(usuario: Usuario, tarifaHora: number) {
+    const error = validarTarifa(tarifaHora);
+    if (error) throw new BadRequestException(error);
+    const perfil = await this.perfilDe(usuario);
+    perfil.tarifaHora = tarifaHora;
+    await this.perfilRepo.save(perfil);
+    return { mensaje: 'Precio por hora actualizado', tarifaHora };
   }
 
   private async perfilDe(usuario: Usuario) {
