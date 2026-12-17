@@ -39,6 +39,17 @@ export class PerfilTrabajador {
   @Column({ name: 'observacion_verificacion', type: 'text', nullable: true })
   observacionVerificacion: string | null;
 
+  // Precio por hora en Bs para la calculadora de presupuesto (null si todavía no lo registró)
+  @Column({
+    name: 'tarifa_hora',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    transformer: { to: (v: number | null) => v, from: (v: string | null) => (v === null ? null : Number(v)) },
+  })
+  tarifaHora: number | null;
+
   @Column({ name: 'margen_error_min', type: 'int', default: 0 })
   margenErrorMin: number;
 

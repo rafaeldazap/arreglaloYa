@@ -22,6 +22,8 @@ CREATE TABLE perfil_trabajador (
     url_experiencia TEXT,
     observacion_verificacion TEXT,
     margen_error_min INTEGER NOT NULL DEFAULT 0 CHECK (margen_error_min >= 0),
+    -- Precio por hora (Bs) para la calculadora de presupuesto; NULL si el trabajador aún no lo registró
+    tarifa_hora NUMERIC(10,2) CHECK (tarifa_hora IS NULL OR tarifa_hora BETWEEN 5 AND 1000),
     qr_imagen_url VARCHAR(255),
     qr_vigencia_min INTEGER CHECK (qr_vigencia_min > 0),
     promedio_semanal NUMERIC(3,2) DEFAULT 0,
