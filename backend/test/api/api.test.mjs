@@ -386,3 +386,82 @@ describe('Cancelación de solicitudes', () => {
     assert.equal(await estadoDe(id), 'FINALIZADO');
   });
 });
+
+describe('Calculadora de presupuesto', () => {
+  let idJuan, idSinTarifa;
+
+  before(async () => {
+    const lista = (await api('GET', '/panel/trabajadores', {})).datos;
+    idJuan = lista.find((t) => t.nombreCompleto === 'Juan Mamani').idPerfil;
+    // Se deja el precio por hora de Juan en Bs 60 para que las pruebas se puedan repetir
+    await api('PATCH', '/trabajadores/mi-perfil/tarifa', { token: trabajador, body: { tarifaHora: 60 } });
+
+    // Trabajador nuevo aprobado que todavía no registró su precio por hora
+    const correo = `sintarifa${Date.now()}@prueba.com`;
+    await api('POST', '/auth/registro-trabajador', {
+      body: {
+        nombreCompleto: 'Sin Tarifa',
+        correo,
+        password: '123456',
+        ciNumero: String(Date.now()).slice(-9),
+        categoriasIds: [idPlomeria],
+        zonasIds: [idCentro],
+        urlCi: PNG_1X1,
+        urlAntecedentes: PNG_1X1,
+      },
+    });
+    const todos = (await api('GET', '/panel/trabajadores/todos', { token: admin })).datos;
+    idSinTarifa = todos.find((t) => t.correo === correo).idPerfil;
+    await api('PATCH', `/trabajadores/${idSinTarifa}/verificar`, { token: admin, body: { aprobar: true } });
+  });
+
+  it('CP-32 calcula el presupuesto sin iniciar sesión: precio por hora x horas', async () => {
+    const r = await api('GET', `/trabajadores/${idJuan}/presupuesto?horas=3`);
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.tarifaHora, 60);
+    assert.equal(r.datos.horas, 3);
+    assert.equal(r.datos.total, 180);
+    assert.equal(r.datos.anticipo, 45);
+    assert.equal(r.datos.saldo, 135);
+  });
+
+  it('CP-33 horas inválidas (0, 13, 1.3, texto o sin horas): 400', async () => {
+    for (const horas of ['0', '13', '1.3', 'abc', '']) {
+      const r = await api('GET', `/trabajadores/${idJuan}/presupuesto?horas=${horas}`);
+      assert.equal(r.status, 400, `horas=${horas}`);
+    }
+  });
+
+  it('CP-34 trabajador sin precio por hora: 400 con mensaje claro', async () => {
+    const r = await api('GET', `/trabajadores/${idSinTarifa}/presupuesto?horas=2`);
+    assert.equal(r.status, 400);
+    assert.match(String(r.datos.message), /todavía no registró su precio por hora/);
+  });
+
+  it('CP-35 trabajador inexistente o no activo: 404', async () => {
+    assert.equal((await api('GET', '/trabajadores/999999/presupuesto?horas=2')).status, 404);
+    const luis = (await api('GET', '/panel/trabajadores/todos', { token: admin })).datos.find((t) => t.correo === 'luis@demo.com');
+    if (luis && luis.estadoCuenta !== 'ACTIVO') {
+      assert.equal((await api('GET', `/trabajadores/${luis.idPerfil}/presupuesto?horas=2`)).status, 404);
+    }
+  });
+
+  it('CP-36 el trabajador cambia su precio por hora y el presupuesto se actualiza', async () => {
+    const r = await api('PATCH', '/trabajadores/mi-perfil/tarifa', { token: trabajador, body: { tarifaHora: 62.5 } });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const p = await api('GET', `/trabajadores/${idJuan}/presupuesto?horas=2`);
+    assert.equal(p.datos.total, 125);
+    const perfil = await api('GET', `/trabajadores/${idJuan}`);
+    assert.equal(perfil.datos.tarifaHora, 62.5);
+    await api('PATCH', '/trabajadores/mi-perfil/tarifa', { token: trabajador, body: { tarifaHora: 60 } });
+  });
+
+  it('CP-37 precio por hora inválido: 400; un cliente no puede cambiarlo: 403', async () => {
+    for (const tarifaHora of [2, 1001, 10.555, 'sesenta']) {
+      const r = await api('PATCH', '/trabajadores/mi-perfil/tarifa', { token: trabajador, body: { tarifaHora } });
+      assert.equal(r.status, 400, `tarifaHora=${tarifaHora}`);
+    }
+    const r = await api('PATCH', '/trabajadores/mi-perfil/tarifa', { token: cliente, body: { tarifaHora: 60 } });
+    assert.equal(r.status, 403);
+  });
+});
