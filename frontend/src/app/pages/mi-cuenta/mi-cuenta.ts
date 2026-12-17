@@ -35,6 +35,11 @@ export class MiCuenta implements OnInit {
   mensajeServicios = signal('');
   errorServicios = signal('');
 
+  // Precio por hora del trabajador (lo usa la calculadora de presupuesto)
+  tarifaHora: number | null = null;
+  mensajeTarifa = signal('');
+  errorTarifa = signal('');
+
   cargando = signal(true);
   guardando = signal(false);
 
@@ -55,6 +60,7 @@ export class MiCuenta implements OnInit {
       if (t) {
         this.especialidades = [...t.especialidades];
         this.zonas = [...t.zonas];
+        this.tarifaHora = t.tarifaHora ?? null;
       }
     } catch (e) {
       this.errorDatos.set(this.auth.mensajeError(e as HttpErrorResponse));
@@ -121,6 +127,16 @@ export class MiCuenta implements OnInit {
     const i = lista.indexOf(valor);
     if (i >= 0) lista.splice(i, 1);
     else lista.push(valor);
+  }
+
+  async guardarTarifa() {
+    this.mensajeTarifa.set('');
+    this.errorTarifa.set('');
+    this.guardando.set(true);
+    const error = await this.datos.actualizarTarifa(Number(this.tarifaHora ?? NaN));
+    this.guardando.set(false);
+    if (error) this.errorTarifa.set(error);
+    else this.mensajeTarifa.set('Precio por hora guardado. Los clientes ya pueden calcular su presupuesto.');
   }
 
   async guardarServicios() {

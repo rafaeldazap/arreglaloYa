@@ -34,6 +34,7 @@ export const trabajadoresDemo: Trabajador[] = [
     documentos: ['CI.pdf', 'Antecedentes.pdf'],
     promedio: 4.8,
     trabajosRealizados: 56,
+    tarifaHora: 60,
     opiniones: [
       {
         cliente: 'María L.',
@@ -61,6 +62,7 @@ export const trabajadoresDemo: Trabajador[] = [
     documentos: ['CI.pdf', 'Antecedentes.pdf', 'Certificado_INFOCAL.pdf'],
     promedio: 4.9,
     trabajosRealizados: 41,
+    tarifaHora: 75,
     opiniones: [
       {
         cliente: 'Andrés P.',
@@ -82,6 +84,7 @@ export const trabajadoresDemo: Trabajador[] = [
     documentos: ['CI.pdf', 'Antecedentes.pdf'],
     promedio: 4.5,
     trabajosRealizados: 23,
+    tarifaHora: 55,
     opiniones: [
       {
         cliente: 'Lucía V.',
@@ -103,6 +106,7 @@ export const trabajadoresDemo: Trabajador[] = [
     documentos: ['CI.pdf', 'Antecedentes.pdf'],
     promedio: 4.6,
     trabajosRealizados: 37,
+    tarifaHora: 80,
     opiniones: [
       {
         cliente: 'Jorge M.',
@@ -124,6 +128,7 @@ export const trabajadoresDemo: Trabajador[] = [
     documentos: ['CI.pdf', 'Antecedentes.pdf'],
     promedio: 4.3,
     trabajosRealizados: 18,
+    tarifaHora: 50,
     opiniones: [],
   },
   {
