@@ -10,4 +10,16 @@ h3 { margin: 18px 0 8px; }
 .opinion { border-top: 1px solid var(--borde); padding: 10px 0; }
 .opinion p { margin: 4px 0; }
 .opinion small { color: var(--gris); }
+.tarifa { margin: 0 0 10px; }
+.calculadora label { display: block; font-weight: 600; margin-bottom: 6px; }
+.fila-horas { display: flex; gap: 8px; }
+.fila-horas input { flex: 1; min-width: 0; }
+.rapidas { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chip { border: 1px solid var(--borde); background: #fff; border-radius: 999px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: .85rem; }
+.chip.on { background: var(--azul); border-color: var(--azul); color: #fff; }
+.resultado { width: 100%; border-collapse: collapse; margin: 12px 0 4px; }
+.resultado td { padding: 7px 0; border-top: 1px solid var(--borde); }
+.resultado .monto { text-align: right; font-weight: 600; white-space: nowrap; }
+.resultado .total { font-size: 1.25rem; color: var(--azul); }
+.calculadora .btn-bloque { margin-top: 10px; }
 @media (max-width: 760px) { .perfil { grid-template-columns: 1fr; } }

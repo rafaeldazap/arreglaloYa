@@ -38,6 +38,9 @@ export class NuevaSolicitud implements OnInit {
       this.trabajadorId = t.id;
       this.categoria = t.especialidades[0];
     }
+    // Viene de la calculadora de presupuesto: se propone ese monto como ofrecido
+    const monto = Number(this.ruta.snapshot.queryParamMap.get('monto'));
+    if (monto > 0) this.montoOfrecido = monto;
   }
 
   cargarFotos(evento: Event) {
