@@ -30,7 +30,10 @@ export class SemillaService implements OnApplicationBootstrap {
       const nombres = ['Centro', 'Cala Cala', 'Queru Queru', 'Sarco', 'Hipódromo', 'Sacaba', 'Quillacollo', 'Tiquipaya'];
       await this.zonaRepo.save(nombres.map((nombre) => this.zonaRepo.create({ nombre, activa: true })));
     }
-    if ((await this.usuarioRepo.count()) > 0) return;
+    if ((await this.usuarioRepo.count()) > 0) {
+      await this.asignarTarifasDemo();
+      return;
+    }
 
     const passwordHash = await bcrypt.hash('123456', 10);
     const usuario = (nombreCompleto: string, correo: string, rol: RolUsuario, estadoCuenta = EstadoCuenta.ACTIVO) =>
@@ -40,9 +43,9 @@ export class SemillaService implements OnApplicationBootstrap {
     await usuario('María López', 'cliente@demo.com', RolUsuario.CLIENTE);
 
     const trabajadores = [
-      { nombre: 'Juan Mamani', correo: 'trabajador@demo.com', ci: '4567891', cat: ['Plomería'], zonas: ['Centro', 'Cala Cala', 'Sarco'], estado: EstadoCuenta.ACTIVO },
-      { nombre: 'Rosa Quispe', correo: 'rosa@demo.com', ci: '5678912', cat: ['Electricidad'], zonas: ['Queru Queru', 'Hipódromo', 'Centro'], estado: EstadoCuenta.ACTIVO },
-      { nombre: 'Luis Vargas', correo: 'luis@demo.com', ci: '9123456', cat: ['Electricidad'], zonas: ['Sarco', 'Centro'], estado: EstadoCuenta.REVISION },
+      { nombre: 'Juan Mamani', correo: 'trabajador@demo.com', ci: '4567891', tarifa: 60, cat: ['Plomería'], zonas: ['Centro', 'Cala Cala', 'Sarco'], estado: EstadoCuenta.ACTIVO },
+      { nombre: 'Rosa Quispe', correo: 'rosa@demo.com', ci: '5678912', tarifa: 75, cat: ['Electricidad'], zonas: ['Queru Queru', 'Hipódromo', 'Centro'], estado: EstadoCuenta.ACTIVO },
+      { nombre: 'Luis Vargas', correo: 'luis@demo.com', ci: '9123456', tarifa: 50, cat: ['Electricidad'], zonas: ['Sarco', 'Centro'], estado: EstadoCuenta.REVISION },
     ];
     for (const t of trabajadores) {
       const u = await usuario(t.nombre, t.correo, RolUsuario.TRABAJADOR, t.estado);
@@ -50,6 +53,7 @@ export class SemillaService implements OnApplicationBootstrap {
         this.perfilRepo.create({
           usuario: u,
           ciNumero: t.ci,
+          tarifaHora: t.tarifa,
           urlCi: CI_PRUEBA,
           urlAntecedentes: ANTECEDENTES_PRUEBA,
           categorias: await this.categoriaRepo.findBy({ nombre: In(t.cat) }),
@@ -58,5 +62,20 @@ export class SemillaService implements OnApplicationBootstrap {
       );
     }
     this.log.log('Cuentas de prueba creadas: admin@demo.com, cliente@demo.com, trabajador@demo.com (contraseña 123456)');
+  }
+
+  // Bases creadas antes de la calculadora de presupuesto: los trabajadores de prueba
+  // reciben un precio por hora solo si todavía no tienen uno
+  private async asignarTarifasDemo() {
+    const tarifas: Record<string, number> = { 'trabajador@demo.com': 60, 'rosa@demo.com': 75, 'luis@demo.com': 50 };
+    const perfiles = await this.perfilRepo.find({
+      where: { usuario: { correo: In(Object.keys(tarifas)) } },
+      relations: ['usuario'],
+    });
+    for (const perfil of perfiles) {
+      if (perfil.tarifaHora === null) {
+        await this.perfilRepo.update(perfil.idPerfil, { tarifaHora: tarifas[perfil.usuario.correo] });
+      }
+    }
   }
 }

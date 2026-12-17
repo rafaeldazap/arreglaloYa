@@ -83,6 +83,7 @@ export class PanelService {
         categorias: p.categorias.map((c) => c.nombre),
         zonas: p.zonas.map((z) => z.nombre),
         promedio,
+        tarifaHora: p.tarifaHora ?? null,
         trabajosRealizados: Number(finalizados.find((f) => Number(f.idPerfil) === p.idPerfil)?.total ?? 0),
         opiniones,
         // Datos privados: solo para el administrador

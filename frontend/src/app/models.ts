@@ -62,6 +62,7 @@ export interface Trabajador {
   motivoRechazo?: string;
   promedio: number;
   trabajosRealizados: number;
+  tarifaHora?: number | null; // precio por hora en Bs (calculadora de presupuesto)
   opiniones: Opinion[];
 }
 

@@ -19,6 +19,7 @@ import { AuthService } from './auth.service';
 import { categoriasDemo, pedidosDemo, trabajadoresDemo, zonasDemo } from './datos-demo';
 import { nombresMotivoCancelacion } from '../formato';
 import { abrirDocumento } from '../archivos';
+import { calcularPresupuesto, Presupuesto, validarHoras, validarTarifa } from '../presupuesto';
 
 // Todas las pantallas leen y cambian los datos SOLO a travÃ©s de este servicio.
 // - VersiÃ³n conectada (npm start): cada acciÃ³n llama a la API REST del backend NestJS
@@ -593,6 +594,28 @@ export class DatosService {
   }
 
   // TRABAJADOR: cambia sus especialidades y zonas
+  // Calculadora de presupuesto: el backend calcula precio por hora x horas (y el anticipo del 25 %)
+  async calcularPresupuesto(trabajador: Trabajador, horas: number): Promise<{ presupuesto?: Presupuesto; error?: string }> {
+    const errorHoras = validarHoras(horas);
+    if (errorHoras) return { error: errorHoras };
+    if (!trabajador.tarifaHora) return { error: 'Este trabajador todavía no registró su precio por hora.' };
+    if (this.esDemo) return { presupuesto: calcularPresupuesto(trabajador.tarifaHora, horas) };
+    try {
+      const presupuesto = await this.get<Presupuesto>(`/trabajadores/${trabajador.id}/presupuesto?horas=${horas}`);
+      return { presupuesto };
+    } catch (e) {
+      return { error: this.auth.mensajeError(e as HttpErrorResponse) };
+    }
+  }
+
+  // TRABAJADOR: registra su precio por hora
+  async actualizarTarifa(tarifaHora: number): Promise<string | null> {
+    const error = validarTarifa(tarifaHora);
+    if (error) return error;
+    if (this.esDemo) return 'En la demo no se guardan cambios de perfil.';
+    return this.accion(() => this.patch('/trabajadores/mi-perfil/tarifa', { tarifaHora }), false);
+  }
+
   async actualizarServicios(especialidades: string[], zonas: string[]): Promise<string | null> {
     if (!especialidades.length || !zonas.length) return 'Elige al menos una especialidad y una zona.';
     if (this.esDemo) return 'En la demo no se guardan cambios de perfil.';
@@ -822,6 +845,7 @@ interface TrabajadorApi {
   zonas: string[];
   promedio: number;
   trabajosRealizados: number;
+  tarifaHora?: number | null;
   opiniones: { cliente: string; puntaje: number; comentario: string; fecha: string }[];
   correo?: string;
   ciNumero?: string;
@@ -893,6 +917,7 @@ function aTrabajador(t: TrabajadorApi, motivoRechazo?: string): Trabajador {
     motivoRechazo: t.observacion ?? motivoRechazo,
     promedio: t.promedio,
     trabajosRealizados: t.trabajosRealizados,
+    tarifaHora: t.tarifaHora ?? null,
     opiniones: t.opiniones.map((o) => ({ ...o, fecha: String(o.fecha).slice(0, 10) })),
   };
 }

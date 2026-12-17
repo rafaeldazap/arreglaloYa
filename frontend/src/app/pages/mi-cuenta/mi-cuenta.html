@@ -49,6 +49,19 @@
       </div>
     }
 
+    @if (esTrabajador()) {
+      <!-- Precio por hora: lo usa la calculadora de presupuesto del perfil público -->
+      <form class="tarjeta seccion" (ngSubmit)="guardarTarifa()">
+        <h2>Precio por hora</h2>
+        <p class="ayuda">Los clientes lo usan para estimar el costo de tu servicio (precio por hora × horas).</p>
+        <label for="mc-tarifa">Precio por hora (Bs)</label>
+        <input id="mc-tarifa" name="tarifa" type="number" min="5" max="1000" step="0.5" [(ngModel)]="tarifaHora" placeholder="Ej. 60" />
+        @if (errorTarifa()) { <p class="error">{{ errorTarifa() }}</p> }
+        @if (mensajeTarifa()) { <p class="ok">{{ mensajeTarifa() }}</p> }
+        <button class="btn" type="submit" [disabled]="guardando()">Guardar precio por hora</button>
+      </form>
+    }
+
     <!-- Contraseña -->
     <form class="tarjeta seccion" (ngSubmit)="cambiarPassword()">
       <h2>Cambiar contraseña</h2>

@@ -7,7 +7,8 @@
           <div class="avatar">{{ t.nombre.charAt(0) }}</div>
           <div>
             <h1>{{ t.nombre }}</h1>
-            <p><span class="estrellas">{{ estrellas(t.promedio) }}</span> {{ t.promedio }} · {{ t.trabajosRealizados }} trabajos realizados</p>
+            <p><span class="estrellas">{{ estrellas(t.promedio) }}</span> {{ t.promedio }} · {{ t.trabajosRealizados }} trabajos realizados
+              @if (t.tarifaHora) { · <b>Bs {{ t.tarifaHora }}/hora</b> }</p>
             <span class="verificado">✓ Identidad y documentos revisados</span>
           </div>
         </div>
@@ -28,6 +29,43 @@
           <h3>¿Necesitas a {{ t.nombre.split(' ')[0] }}?</h3>
           <p class="ayuda">Publica tu pedido y recibe su cotización. Tu dirección exacta solo se comparte cuando aceptas la cotización.</p>
           <a class="btn btn-bloque" routerLink="/nueva-solicitud" [queryParams]="{ trabajador: t.id }">Solicitar servicio</a>
+        </div>
+
+        <!-- Calculadora de presupuesto: precio por hora x horas -->
+        <div class="tarjeta calculadora">
+          <h3>Calculadora de presupuesto</h3>
+          @if (t.tarifaHora) {
+            <p class="tarifa">Precio por hora: <b>Bs {{ t.tarifaHora }}</b></p>
+            <form (ngSubmit)="calcular()">
+              <label for="horas">¿Cuántas horas necesitas?</label>
+              <div class="fila-horas">
+                <input id="horas" name="horas" type="number" [min]="horasMinimas" [max]="horasMaximas" [step]="pasoHoras"
+                  [(ngModel)]="horas" (ngModelChange)="limpiarResultado()" />
+                <button class="btn" type="submit" [disabled]="calculando()">Calcular</button>
+              </div>
+              <div class="rapidas">
+                @for (h of horasRapidas; track h) {
+                  <button type="button" class="chip" [class.on]="horas === h" (click)="elegirHoras(h)">{{ h }} h</button>
+                }
+              </div>
+              <p class="ayuda">De {{ horasMinimas }} a {{ horasMaximas }} horas, de media en media hora.</p>
+            </form>
+            @if (errorPresupuesto()) { <p class="error">{{ errorPresupuesto() }}</p> }
+            @if (presupuesto(); as p) {
+              <table class="resultado">
+                <tr><td>Bs {{ p.tarifaHora }} × {{ p.horas }} h</td><td class="monto total">Bs {{ p.total }}</td></tr>
+                <tr><td>Anticipo al aceptar (25 %)</td><td class="monto">Bs {{ p.anticipo }}</td></tr>
+                <tr><td>Saldo al finalizar (75 %)</td><td class="monto">Bs {{ p.saldo }}</td></tr>
+              </table>
+              <p class="ayuda">Es una estimación: el precio final lo define la cotización del trabajador (materiales, visita, etc.).</p>
+              <a class="btn btn-secundario btn-bloque" routerLink="/nueva-solicitud" [queryParams]="{ trabajador: t.id, monto: p.total }">
+                Solicitar con este presupuesto
+              </a>
+            }
+          } @else {
+            <p class="ayuda">{{ t.nombre.split(' ')[0] }} todavía no registró su precio por hora, así que no se puede estimar el costo.
+              Publica tu pedido y recibe su cotización.</p>
+          }
         </div>
         <div class="tarjeta">
           <h3>Opiniones ({{ t.opiniones.length }})</h3>

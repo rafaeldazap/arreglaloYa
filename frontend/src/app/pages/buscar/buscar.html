@@ -28,7 +28,8 @@
       <div class="tarjeta trabajador">
         <div class="avatar">{{ t.nombre.charAt(0) }}</div>
         <h3>{{ t.nombre }}</h3>
-        <p><span class="estrellas">{{ estrellas(t.promedio) }}</span> {{ t.promedio }} · {{ t.trabajosRealizados }} trabajos</p>
+        <p><span class="estrellas">{{ estrellas(t.promedio) }}</span> {{ t.promedio }} · {{ t.trabajosRealizados }} trabajos
+          @if (t.tarifaHora) { · Bs {{ t.tarifaHora }}/hora }</p>
         <div>
           @for (e of t.especialidades; track e) {
             <span class="etiqueta">{{ e }}</span>
