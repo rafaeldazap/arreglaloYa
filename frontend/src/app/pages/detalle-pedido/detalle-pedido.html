@@ -1,0 +1,54 @@
+<div class="contenedor">
+  <a routerLink="/mis-pedidos">← Volver a mis pedidos</a>
+
+  @if (pedido(); as p) {
+    <div class="tarjeta detalle">
+      <div class="fila">
+        <div>
+          <span class="etiqueta">{{ p.categoria }}</span>
+          <h1>{{ p.descripcion }}</h1>
+          <p class="ayuda">
+            {{ p.zona }} · {{ p.fecha }} · Ofrecido: Bs {{ p.montoOfrecido }}
+            @if (p.trabajador) { · Trabajador: <b>{{ p.trabajador }}</b> }
+          </p>
+        </div>
+        <span [class]="'estado ' + p.estado">{{ nombres[p.estado] }}</span>
+      </div>
+    </div>
+
+    <h2>Servicios relacionados</h2>
+    <p class="ayuda">Otros servicios tuyos de la categoría {{ p.categoria }} (máximo 3, sin contar este).</p>
+
+    @if (cargando()) {
+      <p class="ayuda">Buscando servicios relacionados...</p>
+    } @else if (error()) {
+      <p class="error">{{ error() }}</p>
+    } @else {
+      <div class="relacionados">
+        @for (r of relacionados(); track r.idSolicitud) {
+          <a class="tarjeta relacionado" [routerLink]="['/pedido', r.idSolicitud]">
+            <span [class]="'estado ' + r.estado">{{ nombres[r.estado] }}</span>
+            <h3>{{ r.descripcion }}</h3>
+            <p class="ayuda">
+              {{ r.zona }} · {{ fechaHora(r.fechaCreacion) }}
+              @if (r.montoOfrecido !== null) { · Bs {{ r.montoOfrecido }} }
+            </p>
+            @if (r.trabajador) { <p class="ayuda">Trabajador: {{ r.trabajador }}</p> }
+          </a>
+        } @empty {
+          <div class="tarjeta vacio">
+            No hay otros servicios de la categoría {{ p.categoria }} para mostrar.
+            <a routerLink="/nueva-solicitud">Crear una nueva solicitud</a>
+          </div>
+        }
+      </div>
+    }
+  } @else if (datos.cargando()) {
+    <p class="ayuda">Cargando pedido...</p>
+  } @else {
+    <div class="tarjeta vacio">
+      No se encontró este pedido. Puede que no exista o que no sea tuyo.
+      <a routerLink="/mis-pedidos">Ir a mis pedidos</a>
+    </div>
+  }
+</div>

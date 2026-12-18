@@ -6,6 +6,7 @@ import { Buscar } from './pages/buscar/buscar';
 import { PerfilTrabajador } from './pages/perfil-trabajador/perfil-trabajador';
 import { NuevaSolicitud } from './pages/nueva-solicitud/nueva-solicitud';
 import { MisPedidos } from './pages/mis-pedidos/mis-pedidos';
+import { DetallePedido } from './pages/detalle-pedido/detalle-pedido';
 import { PanelTrabajador } from './pages/panel-trabajador/panel-trabajador';
 
 import { Escalamiento } from './pages/escalamiento/escalamiento';
@@ -20,6 +21,7 @@ export const routes: Routes = [
   { path: 'trabajador/:id', component: PerfilTrabajador },
   { path: 'nueva-solicitud', component: NuevaSolicitud, canActivate: [rolGuard('CLIENTE')] },
   { path: 'mis-pedidos', component: MisPedidos, canActivate: [rolGuard('CLIENTE')] },
+  { path: 'pedido/:id', component: DetallePedido, canActivate: [rolGuard('CLIENTE')] },
   { path: 'panel-trabajador', component: PanelTrabajador, canActivate: [rolGuard('TRABAJADOR')] },
 
   { path: 'admin/escalamiento', component: Escalamiento, canActivate: [rolGuard('ADMIN')] },
