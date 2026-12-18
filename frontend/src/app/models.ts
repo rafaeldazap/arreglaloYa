@@ -113,6 +113,18 @@ export type MotivoCancelacion =
   | 'DEMORA_DEL_TRABAJADOR'
   | 'OTRO';
 
+// Lo que devuelve GET /solicitudes/:id/relacionados (sin dirección exacta)
+export interface ServicioRelacionado {
+  idSolicitud: number;
+  descripcion: string;
+  categoria: string | null;
+  zona: string | null;
+  estado: EstadoPedido;
+  montoOfrecido: number | null;
+  fechaCreacion: string;
+  trabajador: string | null;
+}
+
 // Lo que devuelve GET /solicitudes/:id/cancelacion/previsualizar
 export interface PrevisualizacionCancelacion {
   idSolicitud: number;

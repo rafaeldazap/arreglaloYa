@@ -54,6 +54,21 @@ export class SolicitudesController {
     return this.solicitudesService.obtenerPorIdConPrivacidad(id, usuario);
   }
 
+  @Get(':id/relacionados')
+  @Roles(RolUsuario.CLIENTE)
+  @ApiOperation({
+    summary: 'Servicios relacionados: hasta 3 de la misma categoría, sin incluir el consultado (Solo CLIENTE dueño)',
+    description:
+      'Devuelve como máximo 3 solicitudes del cliente con la misma categoría que la solicitud consultada, de la más reciente a la más antigua. La consultada nunca aparece. Si no hay otras, devuelve una lista vacía. No incluye la dirección exacta.',
+  })
+  @ApiResponse({ status: 200, description: 'Lista (posiblemente vacía) de servicios relacionados' })
+  @ApiResponse({ status: 400, description: 'El id no es un número válido' })
+  @ApiResponse({ status: 403, description: 'La solicitud no pertenece al cliente' })
+  @ApiResponse({ status: 404, description: 'Solicitud no encontrada' })
+  serviciosRelacionados(@Param('id', ParseIntPipe) id: number, @CurrentUser() usuario: Usuario) {
+    return this.solicitudesService.serviciosRelacionados(id, usuario);
+  }
+
   @Get(':id/historial')
   @ApiOperation({ summary: 'Consultar la línea de tiempo inalterable de auditoría (CU-12, RF-07)' })
   consultarHistorial(@Param('id', ParseIntPipe) id: number, @CurrentUser() usuario: Usuario) {

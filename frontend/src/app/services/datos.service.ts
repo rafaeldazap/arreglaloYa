@@ -11,6 +11,7 @@ import {
   Pago,
   Pedido,
   PrevisualizacionCancelacion,
+  ServicioRelacionado,
   Suspension,
   Trabajador,
   Usuario,
@@ -415,6 +416,34 @@ export class DatosService {
       cotizaciones: x.cotizaciones.map((y) => (y.id === cotizacionId ? { ...y, estado: 'RECHAZADA' } : y)),
     }), 'El cliente rechazÃ³ una cotizaciÃ³n');
     return null;
+  }
+
+  // Servicios relacionados: hasta 3 pedidos del cliente con la misma categoría, sin el consultado
+  async serviciosRelacionados(id: number): Promise<{ datos: ServicioRelacionado[]; error: string | null }> {
+    if (this.esDemo) {
+      const actual = this.buscarPedido(id);
+      const datos = this.pedidos()
+        .filter((p) => p.id !== id && p.categoria === actual.categoria && p.cliente === actual.cliente)
+        .sort((a, b) => b.id - a.id)
+        .slice(0, 3)
+        .map((p) => ({
+          idSolicitud: p.id,
+          descripcion: p.descripcion,
+          categoria: p.categoria,
+          zona: p.zona,
+          estado: p.estado,
+          montoOfrecido: p.montoOfrecido,
+          fechaCreacion: p.fecha,
+          trabajador: p.trabajador ?? null,
+        }));
+      return { datos, error: null };
+    }
+    try {
+      const datos = await this.get<ServicioRelacionado[]>(`/solicitudes/${id}/relacionados`);
+      return { datos, error: null };
+    } catch (e) {
+      return { datos: [], error: this.auth.mensajeError(e as HttpErrorResponse) };
+    }
   }
 
   // Muestra qué pasaría al cancelar (estado, anticipo, penalización y reembolso) sin cambiar nada

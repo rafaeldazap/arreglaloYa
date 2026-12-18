@@ -18,6 +18,7 @@
         </div>
         <span [class]="'estado ' + p.estado">{{ nombres[p.estado] }}</span>
       </div>
+      <a class="ver-detalle" [routerLink]="['/pedido', p.id]">Ver detalle y servicios relacionados →</a>
 
       @if (p.estado !== 'CANCELADO' && p.estado !== 'FUERA_DE_TIEMPO') {
         <div class="pasos">

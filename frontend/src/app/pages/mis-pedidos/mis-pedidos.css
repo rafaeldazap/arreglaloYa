@@ -31,3 +31,5 @@ summary { cursor: pointer; color: var(--azul); font-weight: 600; }
 .consecuencias { margin: 0 0 8px; padding-left: 18px; }
 .consecuencias li { margin: 4px 0; }
 .ayuda.falta { color: var(--rojo); }
+
+.ver-detalle { display: inline-block; margin-top: 8px; font-size: .9rem; font-weight: 600; }

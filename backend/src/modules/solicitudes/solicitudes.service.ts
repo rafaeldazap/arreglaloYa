@@ -32,6 +32,7 @@ import {
 } from '../../common/serializers/entity-sanitizer';
 import { calcularPenalizacion, redondear } from '../../common/utils/cancelacion';
 import { esDiaPasado } from '../../common/utils/fechas';
+import { MAX_SERVICIOS_RELACIONADOS, seleccionarRelacionados } from '../../common/utils/relacionados';
 
 // Resultado de evaluar si una solicitud se puede cancelar y qué pasaría con el anticipo (RN-12)
 export interface ConsecuenciasCancelacion {
@@ -255,6 +256,36 @@ export class SolicitudesService {
     }
 
     return sanitizeSolicitud(s, usuario);
+  }
+
+  // Servicios relacionados: hasta 3 solicitudes del mismo cliente y de la misma categoría que la
+  // consultada, sin incluirla. Solo el cliente dueño puede verlos y no se expone la dirección exacta.
+  async serviciosRelacionados(id: number, usuario: Usuario) {
+    const consultada = await this.solicitudRepo.findOne({
+      where: { idSolicitud: id },
+      relations: ['cliente', 'categoria'],
+    });
+    if (!consultada) throw new NotFoundException(`Solicitud no encontrada con ID: ${id}`);
+    if (consultada.cliente?.idUsuario !== usuario.idUsuario) {
+      throw new ForbiddenException('Solo el cliente dueño puede ver los servicios relacionados de esta solicitud');
+    }
+    if (!consultada.categoria) return [];
+
+    const candidatas = await this.solicitudRepo
+      .createQueryBuilder('s')
+      .leftJoinAndSelect('s.cliente', 'cliente')
+      .leftJoinAndSelect('s.categoria', 'categoria')
+      .leftJoinAndSelect('s.zona', 'zona')
+      .leftJoinAndSelect('s.trabajador', 'trabajador')
+      .leftJoinAndSelect('trabajador.usuario', 'trabajadorUsuario')
+      .where('cliente.idUsuario = :idCliente', { idCliente: usuario.idUsuario })
+      .andWhere('categoria.idCategoria = :idCategoria', { idCategoria: consultada.categoria.idCategoria })
+      .andWhere('s.idSolicitud <> :id', { id })
+      .orderBy('s.fechaCreacion', 'DESC')
+      .take(MAX_SERVICIOS_RELACIONADOS)
+      .getMany();
+
+    return seleccionarRelacionados(candidatas, id, consultada.categoria.idCategoria);
   }
 
   private buscarAnticipo(idSolicitud: number, manager: EntityManager) {
