@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm';
 import { SolicitudServicio } from './SolicitudServicio';
 import { TipoPago, MedioPago } from '../common/enums';
 
@@ -31,4 +31,8 @@ export class TransaccionPago {
 
   @Column({ name: 'liberado_al_trabajador', default: false })
   liberadoAlTrabajador: boolean;
+
+  // Fecha en que se registró el pago (para el resumen mensual del cliente)
+  @CreateDateColumn({ name: 'fecha_pago', type: 'timestamptz' })
+  fechaPago: Date;
 }
