@@ -75,6 +75,7 @@ export class EstadisticasAdmin implements OnDestroy {
   private graficos: Chart[] = [];
 
   constructor() {
+    this.ultimosDias(7);
     // Cada vez que cambia un filtro se vuelve a pedir al backend
     effect(() => {
       const filtros: FiltrosEstadisticas = {
