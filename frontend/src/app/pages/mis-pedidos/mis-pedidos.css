@@ -31,3 +31,17 @@ summary { cursor: pointer; color: var(--azul); font-weight: 600; }
 .consecuencias { margin: 0 0 8px; padding-left: 18px; }
 .consecuencias li { margin: 4px 0; }
 .ayuda.falta { color: var(--rojo); }
+/* Resumen del mes: mismo estilo .resumen / .dato del panel del trabajador */
+.resumen-mes { margin-bottom: 18px; }
+.resumen-mes h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.resumen-mes h2::first-letter { text-transform: uppercase; }
+.resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.dato { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
+.dato span { color: var(--gris); font-size: .85rem; }
+.dato b { font-size: 1.6rem; color: var(--azul); }
+.resumen-aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0; }
+.resumen-aviso .error { margin: 0; }
+@media (max-width: 600px) {
+  .resumen { grid-template-columns: repeat(2, 1fr); }
+  .dato b { font-size: 1.3rem; }
+}

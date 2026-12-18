@@ -11,6 +11,7 @@ import {
   Pago,
   Pedido,
   PrevisualizacionCancelacion,
+  ResumenMensual,
   Suspension,
   Trabajador,
   Usuario,
@@ -417,6 +418,17 @@ export class DatosService {
     return null;
   }
 
+  // Resumen del mes actual del cliente: servicios solicitados, completados, cancelados y gasto
+  async resumenMensual(): Promise<{ datos: ResumenMensual | null; error: string | null }> {
+    if (this.esDemo) return { datos: this.resumenDemo(), error: null };
+    try {
+      const datos = await this.get<ResumenMensual>('/solicitudes/resumen-mensual');
+      return { datos, error: null };
+    } catch (e) {
+      return { datos: null, error: this.auth.mensajeError(e as HttpErrorResponse) };
+    }
+  }
+
   // Muestra qué pasaría al cancelar (estado, anticipo, penalización y reembolso) sin cambiar nada
   async previsualizarCancelacion(id: number): Promise<{ datos: PrevisualizacionCancelacion | null; error: string | null }> {
     if (this.esDemo) return { datos: this.previsualizarDemo(this.buscarPedido(id)), error: null };
@@ -759,6 +771,40 @@ export class DatosService {
 
   private buscarPedido(id: number): Pedido {
     return this.pedidos().find((p) => p.id === id)!;
+  }
+
+  // Versión simple del resumen mensual para el modo demo: los pedidos de demo no guardan la fecha
+  // de cada pago, así que se usan las fechas del historial (dd/mm/aaaa) y no hay reembolsos
+  private resumenDemo(): ResumenMensual {
+    const hoy = new Date();
+    const anio = hoy.getFullYear();
+    const mes = hoy.getMonth() + 1;
+    const enEsteMes = (fecha: string) => {
+      const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(fecha);
+      return !!m && Number(m[2]) === mes && Number(m[3]) === anio;
+    };
+    const mios = this.pedidos().filter((p) => p.cliente === this.auth.usuario()?.nombre);
+    const conMovimiento = mios.filter((p) => p.historial.some((h) => enEsteMes(h.fecha)));
+    const terminaEnEsteMes = (p: Pedido) => enEsteMes(p.historial.at(-1)?.fecha ?? '');
+    const solicitados = mios.filter((p) => enEsteMes(p.historial[0]?.fecha ?? '')).length;
+    const completados = mios.filter((p) => p.estado === 'FINALIZADO' && terminaEnEsteMes(p)).length;
+    const cancelados = mios.filter((p) => p.estado === 'CANCELADO' && terminaEnEsteMes(p)).length;
+    const totalPagado = Math.round(conMovimiento.reduce((suma, p) => suma + this.totalPagado(p), 0) * 100) / 100;
+    const nombreMes = hoy.toLocaleString('es-BO', { month: 'long' });
+    return {
+      anio,
+      mes,
+      nombreMes,
+      desde: new Date(anio, mes - 1, 1).toISOString(),
+      hasta: new Date(anio, mes, 1).toISOString(),
+      solicitados,
+      completados,
+      cancelados,
+      totalPagado,
+      totalReembolsado: 0,
+      totalGastado: totalPagado,
+      sinActividad: solicitados + completados + cancelados === 0 && totalPagado === 0,
+    };
   }
 
   // Versión simple de las reglas de cancelación del backend, para el modo demo

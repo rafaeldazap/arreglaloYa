@@ -127,6 +127,22 @@ export interface PrevisualizacionCancelacion {
   consecuencias: string[];
 }
 
+// Lo que devuelve GET /solicitudes/resumen-mensual (mes en hora de Bolivia)
+export interface ResumenMensual {
+  anio: number;
+  mes: number;
+  nombreMes: string;
+  desde: string;
+  hasta: string;
+  solicitados: number;
+  completados: number;
+  cancelados: number;
+  totalPagado: number;
+  totalReembolsado: number;
+  totalGastado: number;
+  sinActividad: boolean;
+}
+
 export interface EventoHistorial {
   fecha: string;
   descripcion: string;
