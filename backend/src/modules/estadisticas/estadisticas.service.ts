@@ -55,6 +55,7 @@ export class EstadisticasService {
     await this.validar(f);
     const agrupacion = f.agrupacion ?? "dia";
     const { sql: condicion, params } = this.condiciones(f);
+    const comparativa = await this.obtenerComparativa(f);
 
     // 1) Resumen general del periodo
     const [resumen] = await this.db.query<Conteos[]>(
@@ -111,6 +112,7 @@ export class EstadisticasService {
     const zonas = porZona.map(conPorcentajes);
 
     return {
+      comparativa,
       filtros: {
         desde: f.desde ?? null,
         hasta: f.hasta ?? null,
@@ -190,7 +192,112 @@ export class EstadisticasService {
     if (f.idZona) agregar("s.id_zona = ?", f.idZona);
     return { sql: partes.join(" AND "), params };
   }
+    private async obtenerComparativa(f: FiltroEstadisticasDto) {
+    const hoy = new Date();
+    const fechaHasta = f.hasta ?? (
+  f.desde ? fechaAnterior(f.desde, -6) : fechaBolivia(hoy)
+);
+
+const fechaDesde = f.desde ?? fechaAnterior(fechaHasta, 6);
+
+    const dias =
+      Math.round(
+        (Date.parse(fechaHasta) - Date.parse(fechaDesde)) / 86_400_000,
+      ) + 1;
+
+    const fechaAnteriorHasta = fechaAnterior(fechaDesde, 1);
+    const fechaAnteriorDesde = fechaAnterior(fechaAnteriorHasta, dias - 1);
+
+    const consulta = async (desde: string, hasta: string) => {
+      const params: unknown[] = [desde, hasta];
+      let filtros = `
+        (s.fecha_creacion AT TIME ZONE '${ZONA_HORARIA}')::date
+          BETWEEN $1::date AND $2::date
+      `;
+
+      if (f.idZona) {
+        params.push(f.idZona);
+        filtros += ` AND s.id_zona = $${params.length}`;
+      }
+
+      return this.db.query<
+        { id: number; nombre: string; total: number }[]
+      >(
+        `SELECT c.id_categoria AS id, c.nombre,
+                COUNT(s.id_solicitud)::int AS total
+           FROM categoria c
+           LEFT JOIN solicitud_servicio s
+             ON s.id_categoria = c.id_categoria AND ${filtros}
+          GROUP BY c.id_categoria, c.nombre
+          ORDER BY total DESC, c.nombre`,
+        params,
+      );
+    };
+
+    const [actual, anterior] = await Promise.all([
+      consulta(fechaDesde, fechaHasta),
+      consulta(fechaAnteriorDesde, fechaAnteriorHasta),
+    ]);
+
+    const anteriores = new Map(anterior.map((c) => [c.id, c.total]));
+
+    return {
+      desde: fechaDesde,
+      hasta: fechaHasta,
+      desdeAnterior: fechaAnteriorDesde,
+      hastaAnterior: fechaAnteriorHasta,
+      categorias: actual
+        .map((c) => {
+          const cantidadAnterior = anteriores.get(c.id) ?? 0;
+          const diferencia = c.total - cantidadAnterior;
+
+          return {
+            id: c.id,
+            nombre: c.nombre,
+            actual: c.total,
+            anterior: cantidadAnterior,
+            diferencia,
+            porcentajeVariacion:
+  cantidadAnterior > 0
+    ? porcentaje(diferencia, cantidadAnterior)
+    : null,
+            tendencia:
+              diferencia > 0
+                ? 'aumento'
+                : diferencia < 0
+                  ? 'disminucion'
+                  : 'sin_cambio',
+          };
+        })
+        .sort((a, b) => b.actual - a.actual || a.nombre.localeCompare(b.nombre))
+        .slice(0, 3),
+    };
+  }
 }
+// Obtiene la fecha actual según la zona horaria de Bolivia.
+function fechaBolivia(fecha: Date): string {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA_HORARIA,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(fecha);
+
+  const obtener = (tipo: string) =>
+    partes.find((p) => p.type === tipo)?.value ?? '';
+
+  return `${obtener('year')}-${obtener('month')}-${obtener('day')}`;
+}
+
+// Resta días a una fecha sin depender de la zona horaria del equipo.
+function fechaAnterior(fecha: string, dias: number): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  const resultado = new Date(Date.UTC(anio, mes - 1, dia - dias));
+
+  return resultado.toISOString().slice(0, 10);
+}
+
+
 
 // Porcentaje con un decimal; si no hay solicitudes devuelve 0 (evita dividir entre cero)
 export function porcentaje(parte: number, total: number): number {

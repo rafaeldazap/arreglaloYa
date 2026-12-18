@@ -98,7 +98,41 @@
     }
 
     <!-- Gráficos -->
-    <div class="graficos" [class.oculto]="r.resumen.total === 0">
+        <!-- Comparativa de servicios en tendencia -->
+    <section class="comparativa">
+      <h3>Comparativa de servicios en tendencia</h3>
+      <p class="ayuda">Evolución de las tres categorías más solicitadas frente al periodo anterior.</p>
+
+      <div class="periodos">
+        <p>Periodo actual: {{ r.comparativa.desde }} al {{ r.comparativa.hasta }}</p>
+        <p>Periodo anterior: {{ r.comparativa.desdeAnterior }} al {{ r.comparativa.hastaAnterior }}</p>
+      </div>
+
+      @if (r.comparativa.categorias.length > 0) {
+        <div class="comparativa-lista">
+          @for (c of r.comparativa.categorias; track c.id) {
+            <article class="tarjeta comparativa-item">
+              <h4>{{ c.nombre }}</h4>
+              <p>Solicitudes actuales: {{ c.actual }}</p>
+              <p>Solicitudes anteriores: {{ c.anterior }}</p>
+              <p>Diferencia: {{ c.diferencia > 0 ? '+' : '' }}{{ c.diferencia }}</p>
+              <p>
+                Tendencia:
+                {{ c.tendencia === 'aumento' ? 'Aumento' : c.tendencia === 'disminucion' ? 'Disminución' : 'Sin cambios' }}
+              </p>
+              <p>
+                Variación:
+                {{ c.porcentajeVariacion === null ? 'Nueva demanda' : c.porcentajeVariacion + '%' }}
+              </p>
+            </article>
+          }
+        </div>
+      } @else {
+        <p class="ayuda">Todavía no hay solicitudes para comparar.</p>
+      }
+    </section>
+
+<div class="graficos" [class.oculto]="r.resumen.total === 0">
       <div class="tarjeta">
         <h3>Solicitudes por estado</h3>
         <div class="lienzo"><canvas #graficoEstados></canvas></div>
