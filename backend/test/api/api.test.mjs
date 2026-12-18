@@ -386,3 +386,110 @@ describe('Cancelación de solicitudes', () => {
     assert.equal(await estadoDe(id), 'FINALIZADO');
   });
 });
+
+describe('Resumen mensual del cliente', () => {
+  const RUTA = '/solicitudes/resumen-mensual';
+  const resumen = (token, query = '') => api('GET', RUTA + query, { token });
+  let idSolicitud;
+
+  it('CP-32 el cliente obtiene su resumen del mes actual con todos los campos', async () => {
+    const r = await resumen(cliente);
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    for (const campo of ['anio', 'mes', 'nombreMes', 'desde', 'hasta', 'solicitados', 'completados', 'cancelados', 'totalPagado', 'totalReembolsado', 'totalGastado', 'sinActividad']) {
+      assert.ok(campo in r.datos, campo);
+    }
+    const bolivia = new Date(Date.now() - 4 * 3600 * 1000); // hora de Bolivia
+    assert.equal(r.datos.anio, bolivia.getUTCFullYear());
+    assert.equal(r.datos.mes, bolivia.getUTCMonth() + 1);
+    assert.ok(r.datos.totalGastado >= 0);
+  });
+
+  it('CP-33 un cliente nuevo no tiene actividad: todo en 0 y sinActividad true', async () => {
+    const registro = await api('POST', '/auth/registro-cliente', {
+      body: { nombreCompleto: 'Cliente Nuevo', correo: `nuevo${Date.now()}@prueba.com`, password: '123456' },
+    });
+    assert.equal(registro.status, 201, JSON.stringify(registro.datos));
+    const r = await resumen(registro.datos.token);
+    assert.equal(r.status, 200);
+    for (const campo of ['solicitados', 'completados', 'cancelados', 'totalPagado', 'totalReembolsado', 'totalGastado']) {
+      assert.equal(r.datos[campo], 0, campo);
+    }
+    assert.equal(r.datos.sinActividad, true);
+  });
+
+  it('CP-34 un trabajador no tiene resumen de cliente: 403', async () => {
+    assert.equal((await resumen(trabajador)).status, 403);
+  });
+
+  it('CP-35 sin token: 401', async () => {
+    assert.equal((await resumen()).status, 401);
+  });
+
+  it('CP-36 mes fuera de rango (13): 400', async () => {
+    const r = await resumen(cliente, '?mes=13');
+    assert.equal(r.status, 400);
+    assert.match(String(r.datos.message), /entre 1 y 12/);
+  });
+
+  it('CP-37 mes futuro: 400', async () => {
+    const proximoAnio = new Date(Date.now() - 4 * 3600 * 1000).getUTCFullYear() + 1;
+    const r = await resumen(cliente, `?mes=1&anio=${proximoAnio}`);
+    assert.equal(r.status, 400);
+    assert.match(String(r.datos.message), /mes futuro/);
+  });
+
+  it('CP-38 al publicar una solicitud, solicitados sube en 1', async () => {
+    const antes = (await resumen(cliente)).datos;
+    const r = await api('POST', '/solicitudes', {
+      token: cliente,
+      body: {
+        idCategoria: idPlomeria,
+        idZona: idCentro,
+        descripcion: 'Ducha sin presión (prueba automática del resumen)',
+        direccionExacta: 'Calle Jordán #210',
+        montoOfrecido: 120,
+        fechaInicioAgendada: enDias(6),
+        fotosUrls: [PNG_1X1],
+      },
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.datos));
+    idSolicitud = r.datos.idSolicitud;
+    const despues = (await resumen(cliente)).datos;
+    assert.equal(despues.solicitados, antes.solicitados + 1);
+    assert.equal(despues.sinActividad, false);
+  });
+
+  it('CP-39 al pagar el anticipo, totalPagado sube en ese monto', async () => {
+    const total = 120;
+    const anticipo = total * 0.25;
+    const cotizacion = await api('POST', '/cotizaciones', {
+      token: trabajador,
+      body: {
+        idSolicitud,
+        requiereVisita: false,
+        costoVisita: 0,
+        montoTotalPropuesto: total,
+        incluyeMateriales: false,
+        fechaInicioAgendada: enDias(6),
+        duracionEstimadaMinutos: 60,
+      },
+    });
+    assert.equal(cotizacion.status, 201, JSON.stringify(cotizacion.datos));
+    const idCotizacion = cotizacion.datos.idCotizacion ?? cotizacion.datos.cotizacion?.idCotizacion;
+    const acepta = await api('PATCH', `/cotizaciones/${idCotizacion}/responder?estado=ACEPTADA`, { token: cliente, body: {} });
+    assert.equal(acepta.status, 200, JSON.stringify(acepta.datos));
+
+    const antes = (await resumen(cliente)).datos;
+    const pago = await api('POST', '/pagos', {
+      token: cliente,
+      body: { idSolicitud, tipo: 'ANTICIPO_25', medioPago: 'PASARELA_APP', monto: anticipo },
+    });
+    assert.equal(pago.status, 201, JSON.stringify(pago.datos));
+    const despues = (await resumen(cliente)).datos;
+
+    // Se cancela (con más de 24 h, sin penalización) para liberar la agenda del trabajador y poder repetir las pruebas
+    await api('PATCH', `/solicitudes/${idSolicitud}/cancelar`, { token: cliente, body: { motivo: 'CAMBIO_DE_PLANES' } });
+
+    assert.equal(despues.totalPagado, Math.round((antes.totalPagado + anticipo) * 100) / 100);
+  });
+});
