@@ -14,15 +14,16 @@ Se usan el runner nativo de Node.js (`node:test`) y Postman/newman, sin dependen
 
 ## Lista de pruebas
 
-### Unitarias y de validación (36)
+### Unitarias y de validación (47)
 
 | Archivo | Qué prueba | Cantidad |
 |---|---|---|
 | `reglas.test.mjs` | Porcentajes de estadísticas, fechas en hora de Bolivia, formato de documentos y privacidad de la dirección | 11 |
 | `validaciones.test.mjs` | Validación de datos de entrada (DTO) | 11 |
 | `cancelacion.test.mjs` | Regla de penalización por cancelación (RN-12): estados, límite de 24 h, anticipo, fecha pasada o sin agendar y redondeo | 14 |
+| `resumen.test.mjs` | Resumen mensual del cliente: rango del mes en hora de Bolivia, mes actual y futuro, totales, redondeo y gasto no negativo | 11 |
 
-### Integración de la API (31)
+### Integración de la API (39)
 
 | Casos | Grupo |
 |---|---|
@@ -32,6 +33,7 @@ Se usan el runner nativo de Node.js (`node:test`) y Postman/newman, sin dependen
 | CP-13 a CP-15 | Verificación de trabajadores |
 | CP-16 a CP-24 | Proceso completo de un servicio |
 | CP-25 a CP-31 | Cancelación de solicitudes |
+| CP-32 a CP-39 | Resumen mensual del cliente |
 
 Casos de cancelación:
 
@@ -44,3 +46,16 @@ Casos de cancelación:
 | CP-29 | Cancelación exitosa y consulta del registro guardado | 200 y estado CANCELADO |
 | CP-30 | Cancelar dos veces la misma solicitud | 409 |
 | CP-31 | Cancelar una solicitud EN_PROCESO | 400 |
+
+Casos del resumen mensual:
+
+| Caso | Qué comprueba | Resultado esperado |
+|---|---|---|
+| CP-32 | Resumen del cliente del mes actual | 200 con todos los campos |
+| CP-33 | Cliente recién registrado | Todo en 0 y `sinActividad` true |
+| CP-34 | Un trabajador pide el resumen | 403 |
+| CP-35 | Petición sin token | 401 |
+| CP-36 | `mes=13` | 400 |
+| CP-37 | Mes futuro | 400 |
+| CP-38 | Publicar una solicitud | `solicitados` sube en 1 |
+| CP-39 | Pagar el anticipo | `totalPagado` sube en ese monto |

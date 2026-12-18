@@ -13,6 +13,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagg
 import { SolicitudesService } from './solicitudes.service';
 import { CrearSolicitudDto } from './dto/crear-solicitud.dto';
 import { CancelarSolicitudDto } from './dto/cancelar-solicitud.dto';
+import { ResumenMensualDto } from './dto/resumen-mensual.dto';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -46,6 +47,22 @@ export class SolicitudesController {
   @ApiOperation({ summary: 'Bandeja de pedidos pendientes en las zonas del trabajador (Solo TRABAJADOR)' })
   bandejaZonal(@CurrentUser() trabajador: Usuario) {
     return this.solicitudesService.bandejaZonal(trabajador);
+  }
+
+  // Debe ir antes de ':id' para que 'resumen-mensual' no se tome como un id
+  @Get('resumen-mensual')
+  @Roles(RolUsuario.CLIENTE)
+  @ApiOperation({
+    summary: 'Resumen mensual del cliente (Solo CLIENTE)',
+    description:
+      'Cantidad de servicios solicitados, completados y cancelados, y el importe pagado, reembolsado y gastado en el mes (hora de Bolivia). Sin mes ni anio se usa el mes actual.',
+  })
+  @ApiResponse({ status: 200, description: 'Resumen del mes; sinActividad es true si todo es 0' })
+  @ApiResponse({ status: 400, description: 'Mes o año inválido, o mes futuro' })
+  @ApiResponse({ status: 401, description: 'Sin token o token inválido' })
+  @ApiResponse({ status: 403, description: 'Solo los clientes tienen resumen mensual' })
+  resumenMensual(@CurrentUser() usuario: Usuario, @Query() dto: ResumenMensualDto) {
+    return this.solicitudesService.resumenMensual(usuario, dto);
   }
 
   @Get(':id')

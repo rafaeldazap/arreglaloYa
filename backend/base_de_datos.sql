@@ -82,6 +82,7 @@ CREATE TABLE solicitud_servicio (
 -- Índices para el panel de estadísticas (filtros por fecha y estado)
 CREATE INDEX idx_solicitud_fecha_creacion ON solicitud_servicio (fecha_creacion);
 CREATE INDEX idx_solicitud_estado ON solicitud_servicio (estado);
+CREATE INDEX idx_solicitud_cliente_fecha ON solicitud_servicio (id_cliente, fecha_creacion);
 
 CREATE TABLE foto_solicitud (
     id_foto SERIAL PRIMARY KEY,
@@ -114,7 +115,8 @@ CREATE TABLE transaccion_pago (
     url_comprobante VARCHAR(255),
     conformidad_cliente BOOLEAN NOT NULL DEFAULT FALSE,
     confirmado_por_trabajador BOOLEAN NOT NULL DEFAULT FALSE,
-    liberado_al_trabajador BOOLEAN NOT NULL DEFAULT FALSE
+    liberado_al_trabajador BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha_pago TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE reclamo_sancion (

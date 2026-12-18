@@ -18,6 +18,7 @@ import { TransaccionPago } from '../../entities/TransaccionPago';
 import { CancelacionSolicitud } from '../../entities/CancelacionSolicitud';
 import { CrearSolicitudDto } from './dto/crear-solicitud.dto';
 import { CancelarSolicitudDto } from './dto/cancelar-solicitud.dto';
+import { ResumenMensualDto } from './dto/resumen-mensual.dto';
 import {
   EstadoCuenta,
   EstadoSolicitud,
@@ -32,6 +33,13 @@ import {
 } from '../../common/serializers/entity-sanitizer';
 import { calcularPenalizacion, redondear } from '../../common/utils/cancelacion';
 import { esDiaPasado } from '../../common/utils/fechas';
+import {
+  NOMBRES_MES,
+  armarResumen,
+  esMesFuturo,
+  mesActualBolivia,
+  rangoMesBolivia,
+} from '../../common/utils/resumen';
 
 // Resultado de evaluar si una solicitud se puede cancelar y qué pasaría con el anticipo (RN-12)
 export interface ConsecuenciasCancelacion {
@@ -496,6 +504,74 @@ export class SolicitudesService {
   }
 
   // CU-12: Consultar historial de trazabilidad (Línea de tiempo inalterable)
+  // Resumen mensual del cliente: servicios solicitados, completados, cancelados y gasto del mes
+  async resumenMensual(usuario: Usuario, dto: ResumenMensualDto) {
+    const actual = mesActualBolivia();
+    const anio = dto.anio ?? actual.anio;
+    const mes = dto.mes ?? actual.mes;
+    if (esMesFuturo(anio, mes)) {
+      throw new BadRequestException('No se puede consultar un mes futuro');
+    }
+
+    const { desde, hasta } = rangoMesBolivia(anio, mes);
+    const filtro = { idCliente: usuario.idUsuario, desde, hasta };
+    const m = this.dataSource.manager;
+
+    // Solicitudes del cliente que llegaron a un estado (FINALIZADO o CANCELADO) dentro del mes
+    const contarPorEstado = (estado: EstadoSolicitud) =>
+      m
+        .createQueryBuilder(HistorialEstado, 'h')
+        .innerJoin('h.solicitud', 's')
+        .select('COUNT(DISTINCT s.idSolicitud)', 'total')
+        .where('s.cliente = :idCliente', filtro)
+        .andWhere('h.estadoNuevo = :estado', { estado })
+        .andWhere('h.fechaHora >= :desde AND h.fechaHora < :hasta', filtro)
+        .getRawOne<{ total: string }>();
+
+    const [solicitados, completados, cancelados, pagado, reembolsado] = await Promise.all([
+      m
+        .createQueryBuilder(SolicitudServicio, 's')
+        .select('COUNT(DISTINCT s.idSolicitud)', 'total')
+        .where('s.cliente = :idCliente', filtro)
+        .andWhere('s.fechaCreacion >= :desde AND s.fechaCreacion < :hasta', filtro)
+        .getRawOne<{ total: string }>(),
+      contarPorEstado(EstadoSolicitud.FINALIZADO),
+      contarPorEstado(EstadoSolicitud.CANCELADO),
+      // Todos los tipos de pago (ANTICIPO_25, PARCIAL y SALDO_75)
+      m
+        .createQueryBuilder(TransaccionPago, 'p')
+        .innerJoin('p.solicitud', 's')
+        .select('COALESCE(SUM(p.monto), 0)', 'total')
+        .where('s.cliente = :idCliente', filtro)
+        .andWhere('p.fechaPago >= :desde AND p.fechaPago < :hasta', filtro)
+        .getRawOne<{ total: string }>(),
+      m
+        .createQueryBuilder(CancelacionSolicitud, 'c')
+        .innerJoin('c.solicitud', 's')
+        .select('COALESCE(SUM(c.montoReembolso), 0)', 'total')
+        .where('s.cliente = :idCliente', filtro)
+        .andWhere('c.fechaCancelacion >= :desde AND c.fechaCancelacion < :hasta', filtro)
+        .getRawOne<{ total: string }>(),
+    ]);
+
+    return {
+      anio,
+      mes,
+      nombreMes: NOMBRES_MES[mes - 1],
+      desde: desde.toISOString(),
+      hasta: hasta.toISOString(),
+      ...armarResumen(
+        {
+          solicitados: Number(solicitados?.total ?? 0),
+          completados: Number(completados?.total ?? 0),
+          cancelados: Number(cancelados?.total ?? 0),
+        },
+        Number(pagado?.total ?? 0),
+        Number(reembolsado?.total ?? 0),
+      ),
+    };
+  }
+
   async consultarHistorial(idSolicitud: number, usuario: Usuario) {
     const s = await this.solicitudRepo.findOne({
       where: { idSolicitud },

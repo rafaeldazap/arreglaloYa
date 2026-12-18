@@ -116,6 +116,7 @@ En el Codespace: `psql -h db -U postgres arreglaloya` (contraseña `postgres`), 
 | Verificación propia / reenviar documentos | GET /api/v1/trabajadores/mi-perfil/verificacion, PATCH .../mi-perfil/documentos |
 | Suspender / levantar / historial | POST /api/v1/trabajadores/:id/suspender, PATCH .../levantar-suspension, GET .../suspensiones |
 | Previsualizar cancelación | GET /api/v1/solicitudes/:id/cancelacion/previsualizar |
+| Resumen mensual del cliente | GET /api/v1/solicitudes/resumen-mensual |
 | Mi cuenta | PATCH /api/v1/auth/me, PATCH /api/v1/auth/me/password, PATCH /api/v1/trabajadores/mi-perfil/servicios |
 
 La documentación completa de cada endpoint (parámetros, cuerpo y respuestas) está en Swagger: `http://localhost:8080/api/v1/swagger-ui`.
@@ -124,8 +125,8 @@ La documentación completa de cada endpoint (parámetros, cuerpo y respuestas) e
 
 ```
 cd backend
-npm test            # 36 pruebas unitarias y de validación
-npm run test:api    # 31 pruebas de integración (con el backend corriendo)
+npm test            # 47 pruebas unitarias y de validación
+npm run test:api    # 39 pruebas de integración (con el backend corriendo)
 npx newman run ../postman/ArreglaloYa.postman_collection.json -e ../postman/ArreglaloYa.postman_environment.json
 ```
 

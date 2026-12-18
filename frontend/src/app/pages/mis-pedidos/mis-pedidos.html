@@ -5,6 +5,31 @@
     <a class="btn" routerLink="/nueva-solicitud">+ Nueva solicitud</a>
   </div>
 
+  <!-- Resumen del mes actual -->
+  <section class="resumen-mes" aria-live="polite">
+    @if (errorResumen()) {
+      <div class="tarjeta resumen-aviso">
+        <p class="error">No se pudo cargar tu resumen del mes: {{ errorResumen() }}</p>
+        <button class="btn btn-gris" (click)="cargarResumen()" [disabled]="cargandoResumen()">Reintentar</button>
+      </div>
+    } @else if (resumen(); as r) {
+      <h2>Tu resumen de {{ r.nombreMes }} {{ r.anio }}</h2>
+      @if (r.sinActividad) {
+        <p class="tarjeta resumen-aviso ayuda">Este mes todavía no tienes servicios ni pagos.</p>
+      } @else {
+        <div class="resumen">
+          <div class="tarjeta dato"><span>Servicios solicitados</span><b>{{ r.solicitados }}</b></div>
+          <div class="tarjeta dato"><span>Completados</span><b>{{ r.completados }}</b></div>
+          <div class="tarjeta dato"><span>Cancelados</span><b>{{ r.cancelados }}</b></div>
+          <div class="tarjeta dato"><span>Total gastado</span><b>Bs {{ r.totalGastado }}</b></div>
+        </div>
+        <p class="ayuda">Pagado Bs {{ r.totalPagado }} · Reembolsado Bs {{ r.totalReembolsado }}</p>
+      }
+    } @else if (cargandoResumen()) {
+      <p class="ayuda">Cargando tu resumen del mes...</p>
+    }
+  </section>
+
   @for (p of misPedidos(); track p.id) {
     <div class="tarjeta pedido">
       <div class="fila">

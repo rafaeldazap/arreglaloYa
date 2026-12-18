@@ -1,5 +1,5 @@
 // Bolivia usa UTC-4 todo el año (no tiene horario de verano)
-const OFFSET_BOLIVIA_MS = -4 * 60 * 60 * 1000;
+export const OFFSET_BOLIVIA_MS = -4 * 60 * 60 * 1000;
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 // Medianoche de hoy en hora de Bolivia, expresada como Date (UTC)

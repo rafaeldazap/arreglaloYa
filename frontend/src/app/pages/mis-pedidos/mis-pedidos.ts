@@ -1,7 +1,15 @@
-﻿import { Component, computed, inject, signal } from '@angular/core';
+﻿import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { EstadoPedido, MotivoCancelacion, MotivoReclamo, Pago, Pedido, PrevisualizacionCancelacion } from '../../models';
+import {
+  EstadoPedido,
+  MotivoCancelacion,
+  MotivoReclamo,
+  Pago,
+  Pedido,
+  PrevisualizacionCancelacion,
+  ResumenMensual,
+} from '../../models';
 import { AuthService } from '../../services/auth.service';
 import { DatosService } from '../../services/datos.service';
 import { estrellas, fechaHora, nombresEstado, nombresMotivo, nombresMotivoCancelacion } from '../../formato';
@@ -51,6 +59,31 @@ export class MisPedidos {
   detalleCancelacion = '';
   previsualizacion = signal<PrevisualizacionCancelacion | null>(null);
   cargandoCancelacion = signal(false);
+
+  // Resumen del mes actual (arriba de la lista)
+  resumen = signal<ResumenMensual | null>(null);
+  cargandoResumen = signal(false);
+  errorResumen = signal('');
+  private consultaResumen = 0;
+
+  constructor() {
+    // Se vuelve a pedir cada vez que cambian los pedidos (crear, pagar, abonar, cancelar...)
+    effect(() => {
+      this.misPedidos();
+      untracked(() => this.cargarResumen());
+    });
+  }
+
+  async cargarResumen() {
+    const consulta = ++this.consultaResumen;
+    this.cargandoResumen.set(true);
+    this.errorResumen.set('');
+    const r = await this.datos.resumenMensual();
+    if (consulta !== this.consultaResumen) return; // llegó una respuesta más nueva
+    this.cargandoResumen.set(false);
+    if (r.error) this.errorResumen.set(r.error);
+    else this.resumen.set(r.datos);
+  }
 
   abrir(p: Panel) {
     this.error.set('');

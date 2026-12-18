@@ -19,6 +19,8 @@ import { FotoSolicitud } from './FotoSolicitud';
 // Índices para que el panel de estadísticas filtre rápido por fecha y por estado
 @Index('idx_solicitud_fecha_creacion', ['fechaCreacion'])
 @Index('idx_solicitud_estado', ['estado'])
+// Índice para el resumen mensual del cliente (sus solicitudes de un mes)
+@Index('idx_solicitud_cliente_fecha', ['cliente', 'fechaCreacion'])
 export class SolicitudServicio {
   @PrimaryGeneratedColumn({ name: 'id_solicitud' })
   idSolicitud: number;
